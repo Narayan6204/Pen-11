@@ -1167,5 +1167,5 @@
 - Synchronized `web/index.html`, `web/js/github-release.js` (`CACHE_KEY` `v4`, `v2.3.0` fallback metadata/sizes), `web/js/shortcuts.js` (19 shortcuts with `Shift+Wheel`, `Ctrl+Y`/`Ctrl+Shift+Z`, `Esc`, `+1/+5/+10` step descriptions, `Ctrl+Shift+1` vs `Ctrl+Shift+2` swap), `web/sitemap.xml` (`2026-12-19`), `README.md`, `docs/USER_GUIDE.md`, and `docs/PEN11_NOTION_GUIDE.md`.
 
 ### Validation & Blockers
-- Re-running `scratch/verify_suite.py`, `crash_battery_part1.py`, `crash_battery_part2.py`, and static `web/` audit after final edits.
-- Remote upload blocker verified via CLI + browser check (`github.com` / `dash.cloudflare.com`): `git.exe`, `gh.exe`, `node`, and `wrangler` are not installed on this machine, and neither GitHub nor Cloudflare has an active browser sign-in or CLI token. Requires user authorization/sign-in to commit/push `main`, tag `v2.3.0`, and deploy Cloudflare/GitHub Pages.
+- Published commit `a72f300` (`main`) and tag `v2.3.0` to GitHub (`Narayan6204/Pen-11`), triggering CI builds (`v2.3.0` assets: `Pen.11.exe` `26,405,532` bytes / `25.2 MB` SHA-256 `F2A19A9A69C06C7C0E4EB628BBB8CFB1A35CEF22DA7F82A4883238FBC1182286`, `Pen-11-v2.3.0-Windows.zip` `26,137,051` bytes / `24.9 MB` SHA-256 `B24191FA1348881CBFD615A32BE6F06CB6D1F24B482604EE5190F3DA2135EC9B`).
+- Synchronized `README.md`, `web/index.html`, and `web/js/github-release.js` fallback sizes and SHA-256 digests to match the CI-published GitHub Release assets identically, and deployed to Cloudflare Pages & GitHub Pages.
