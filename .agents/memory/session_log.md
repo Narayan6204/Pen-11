@@ -1,5 +1,245 @@
 # Session Log — Pen 11
 
+## Session - 2026-12-19 18:28 IST (Eliminated Cursor Lag/Ghosting, Fixed Live Drawing & Release Latency, Smoothed Tight Corners)
+
+### What Was Done
+- **Hardware-Accelerated Non-Trailing Cursor (`main.py` `_update_cursor` L2276)**:
+  - Replaced oversized fixed `148×148` (`222×222` @ 1.5x DPR) cursor bitmap with tight asymmetric bounds clamped to `<= 64×64` device pixels across `1.0x–3.0x` DPR and all brush sizes (`PEN` `3..20`, `HIGHLIGHTER`, `ERASER`), keeping the cursor on the Windows WDDM hardware cursor plane with zero DWM software pointer-trail ghosting and zero clipping.
+- **$O(1)$ Incremental Live Stroke Rasterizer & Fast Tile Bake (`main.py` & `TileCache`)**:
+  - Added `_ensure_live_buffer()` (L3313), `_clear_live_buffer()` (L3336), `_release_live_buffer()` (L3354), `_paint_live_quad()` (L3359), and `TileCache.bake_from_live_buffer()` (L1534).
+  - Updated `mouseMoveEvent()` (L3820), `_paint_surface()` (L4534, plus `paintEvent` `QRegion` clipping & trailing tip composite with DPR-aware save/restore for Highlighter), and `mouseReleaseEvent()` (L4083) so active Pen/Highlighter strokes paint only the newest segment incrementally and bake into `TileCache` via single-pass pixmap blitting instead of re-rasterizing `0..N` per move or re-drawing full paths per tile.
+  - Wired `_live_buffer` clear/release across `set_mode()`, `toggle_visibility()`, `_sync_dpi_backing_store()`, `clear_screen()`, `undo()`, `redo()`, `_apply_undo_redo_finish()`, `_erase_between()`, `focusOutEvent()`, `hideEvent()`, and `closeEvent()`, plus bypassed `_live_buffer` when `pen.color().alpha() < 255` in Pen mode and fixed zero-span tablet Pen tap visibility in `_draw_stroke()` (L2783).
+- **Smooth Tight Corners & High-Frequency Input Fidelity (`main.py`)**:
+  - Upgraded `_eval_quad_segments()` (L2752) and `_eval_curve_polyline()` (L2061) from `5`-step endpoint-chord capping to polygon-arc-length + flatness subdivision (up to `48` steps for tight hairpins/U-turns).
+  - Set `Qt.ApplicationAttribute.AA_CompressHighFrequencyEvents` to `False` in `__main__` (L7243) and hardened `< 4.0` px thinning in `mouseMoveEvent()` so post-move micro-jitter cannot mutate prior pressures out of sync or emit `quadTo(P, P)` kinks.
+- **Verification Script & Packaging**:
+  - Added `scratch/probe_cursor_latency_corners.py` and rebuilt `dist/Pen 11.exe` (`23,200,726` bytes).
+
+### Verification
+- `scratch\verify_suite.py`: `ALL_VERIFY_SUITE_CHECKS: PASS` (`py_compile`, `test_selection` offscreen & win32 `11/11`, `test_crash`, `test_engine_fixes` `10/10`, `test_fixes` `4/4`, `test_whiteboard_transition` `3/3`, `test_win11_optimizations` win32 `4/4` & offscreen `3` pass/`1` skip, `test_hotkey_focus_fixes` offscreen & win32 `7/7`, `test_stability`, `test_perf_optimizations`, `test_top5_fixes` offscreen & win32 `5/5`, and `CLEAN_ROOM_EXE_SMOKE_TEST: PASS`).
+- `scratch\probe_cursor_latency_corners.py`: `ALL_PROBES_PASSED` (`PEN 3..20`, `HIGHLIGHTER 25/60`, `ERASER 10/40/100` all `<= 64×64` dev px & `clipped=False`; `180°` U-turn `steps=48`; tablet tap dots visible; MousePen `move_avg=0.047ms`/`paint80_avg=0.042ms`/`release_bake=4.293ms`; Highlighter `release_bake=5.961ms`; TabletPen `release_bake=5.156ms`; `0`-diff Pen & Translucent Pen parity; `<= 0.47%` 1px AA-rim diff on Highlighter).
+- DPR `1.0–3.0` cursor sweep: `bad=[]` across `1.0`, `1.25`, `1.5`, `2.0`, `3.0`.
+
+### Confidence Level
+- HIGH - Both the full release/smoke test suite and dedicated Win32/multi-DPR latency, cursor-plane, and pixel-parity checks passed after the final edit.
+
+---
+
+## Session - 2026-12-19 17:13 IST (Removed `Ctrl+Alt+=/-` Backup Size Hotkeys & `Ctrl/Alt+Scroll` Forwarding)
+
+### What Was Done
+- Removed `size_up_alt` (`Ctrl+Alt+=`, ID `18`) and `size_down_alt` (`Ctrl+Alt+-`, ID `19`) from `storage.py`, `main.py` (`HOTKEY_SPECS`, `callbacks`, conflict hint, `FloatingHelpWindow`), `docs/USER_GUIDE.md`, and tests (`15` total hotkeys now).
+- Removed `Ctrl / Alt + Scroll` forwarding (`_is_window_cloaked`, `_find_underlying_window`, `_forward_wheel_to_underlying`, Priority 1 branch in `wheelEvent()`, and unused constants `WM_MOUSEWHEEL`, `WM_MOUSEHWHEEL`, `MK_CONTROL`, `MK_SHIFT`, `DWMWA_CLOAKED`, `_CWP_SKIP_ALL`, `_DWMWA_EXTENDED_FRAME_BOUNDS`) from `main.py`, `README.md`, `docs/USER_GUIDE.md`, and tests. `Shift + Wheel` brush resizing remains intact and ignores `Ctrl`/`Alt` modifiers.
+- Rebuilt [`dist/Pen 11.exe`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/dist/Pen%2011.exe).
+
+### Verification
+- Zero leftover refs in `main.py` / `storage.py`.
+- `scratch\verify_suite.py --skip-exe`: `ALL_VERIFY_SUITE_CHECKS: PASS` (`14/14` suites; `test_selection` now `11/11`).
+- Clean-room `scratch\smoke_test_exe.py` re-run after PyInstaller rebuild.
+
+---
+
+## Session - 2026-12-19 16:54 IST (Removed Multi-Monitor Feature, Fixed Shortcut Bugs & Simplified `i` Help Window)
+
+### What Was Done
+- **Removed Multi-Monitor Feature (`main.py`, `scratch/test_top5_fixes.py`)**:
+  - Deleted `_SceneEventProxy`, `_OverlayMonitorSurface`, `_sync_monitor_surfaces()`, `_monitor_surfaces`, `_scene_origin`, and `screenAdded`/`screenRemoved` spanning (`0` leftover refs, **~290 lines removed**).
+  - Simplified `OverlayWindow` to use primary display only (`_safe_screen_rect(available=False)` + `primary.geometryChanged` + `DevicePixelRatioChange`), eliminating multi-monitor wheel Z-order bugs, missing `focusOutEvent`/`hideEvent`, and proxy crash risks.
+- **Shortcut & Input Fixes (`main.py`, `docs/USER_GUIDE.md`)**:
+  - Fixed `set_click_through(False)` to explicitly clear `WS_EX_NOACTIVATE` when `tablet_foreground_mode` is enabled.
+  - Fixed `wheelEvent()` to OR `QApplication.queryKeyboardModifiers()` so synthetic `Shift+Wheel` / `Ctrl+Wheel` / `Alt+Wheel` work reliably.
+  - Fixed `tabletEvent()` Qt6 `PointerType.Eraser.value == 8` (was stale Qt5 `3`) and finished active strokes on `TabletLeaveProximity`.
+  - Restored foreground on `Esc` drag/lasso cancel when selection is empty and not in `tablet_foreground_mode`.
+  - Extended `_NAMED_VK_MAP` (`NUM+`/`NUM-`, `NUMPAD+`/`NUMPAD-`, `DELETE`/`DEL`, `BACKSPACE`, `ESC`/`ESCAPE`, `TAB`, `ENTER`/`RETURN`), fixed `parse_hotkey_string()` for `+Num+`/`+NumPad+` and layout VK resolution across `[ ] = - , . ; / \`, updated `apply_config()` `dyn_ch` tracking for any modifier combo (`size_up_alt` `'='`, `size_down_alt` `'-'`), and fixed `_refresh_dynamic_layout_keys()` to include `canvas_visible_hotkeys` and retry unregistered keys.
+  - Added `Win32HotKeyManager.probe_conflict()` and wired it into `SettingsAndShortcutsDialog.refresh_from_state()` so `Conflict (1409)` shows honestly even when opened in Cursor or Hidden mode.
+  - Aligned `docs/USER_GUIDE.md` `Ctrl+B` note with scoped behavior (consistent with `test_hotkey_focus_fixes`).
+- **Simplified Dynamic `FloatingHelpWindow` (`main.py`)**:
+  - Replaced verbose 5-card guide (`content_h=1233`) with clean, airy 4-card **`Shortcuts`** panel (`content_h=735`, 1–3 word descriptions, zero clutter), dynamically displaying saved bindings from `settings.json` and marking real conflicts with `(in use)`.
+
+### Verification
+- Zero leftover multi-monitor refs (`Select-String` count = `0`).
+- `scratch\verify_suite.py` (with `exe` rebuild & smoke test) run after PyInstaller build.
+- Targeted probe (`TARGETED_PROBE: PASS content_h=735`): `parse_hotkey_string` additions, live `probe_conflict` catching `1409` in Cursor Mode, `Settings` showing `Conflict (1409)`, `FloatingHelpWindow` `(in use)` tag, and clean `hideEvent`.
+
+---
+
+## Session - 2026-12-19 15:55 IST (Removed Undo Button from Main Toolbar; Shortcut Preserved)
+
+### What Was Done
+- Removed `btn_undo` (`↩️`) from `ToolbarWindow` layout, `_collapsible_widgets`, and `disable_when_hidden` in [`main.py`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/main.py#L5615-L5686) and its row in [`docs/USER_GUIDE.md`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/docs/USER_GUIDE.md#L62-L64).
+- Preserved full Undo/Redo backend (`signals.undo`, `OverlayWindow.undo()`/`redo()`, `Ctrl+Z` hotkey ID `10`, `Ctrl+Y`/`Ctrl+Shift+Z`, and `keyPressEvent` fallback).
+- Rebuilt [`dist/Pen 11.exe`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/dist/Pen%2011.exe).
+
+### Verification
+- `py_compile main.py`, `scratch.test_hotkey_focus_fixes` (`7/7`), `scratch/test_stability.py` (PASS), targeted probe (`UNDO_REMOVAL_PROBE: PASS h=560`, `10 in registered`, `signals.undo` removes stroke).
+
+---
+
+## Session - 2026-12-19 15:47 IST (Direct Canvas/Cursor Buttons, `Ctrl+Shift+1/2` Swap & Cursor-Mode Hide Guard)
+
+### What Was Done
+- **Toolbar Extraction (`main.py`)**: Replaced `cursor_menu` submenu with two direct one-click buttons under `DragHandle`:
+  - `btn_visibility` (always visible in the `80 px` collapsed pill): shows **`🐵`** when canvas is active and **`🙈`** when hidden (`toggle_visibility`).
+  - `btn_cursor` (`🐒`, in `_collapsible_widgets` and `disable_when_hidden`): highlights (`#activeTool`, unmuted) when Cursor Mode is active and looks normal when disabled (`toggle_cursor_mode`). Removed dead `cursor_menu` code in `ClickMenuButton`, `ToolbarWindow`, and `MainAppCoordinator`.
+- **Shortcut Swap & Legacy Migration (`storage.py`, `main.py`, `README.md`, `docs/USER_GUIDE.md`, `web/js/shortcuts.js`)**:
+  - Swapped defaults so **`Ctrl+Shift+1`** = **Hide / Show Canvas (`visibility_toggle`)** and **`Ctrl+Shift+2`** = **Toggle Cursor Mode (`cursor_toggle`)**.
+  - Added `'hotkey_schema': 2` one-time migration in `storage.py` so existing `%APPDATA%\Pen11\settings.json` files holding the legacy defaults (`Ctrl+Shift+1` / `Ctrl+Shift+2`) auto-swap cleanly without touching custom bindings.
+- **Cursor Mode Blocked While Canvas Disabled (`main.py`)**:
+  - Added `'canvas_visible'` tier in `Win32HotKeyManager` (`register_canvas_visible` / `set_ink_visible`): `hotkey_id=7` is completely unregistered from Windows while `ink_visible == False` and re-registered on reopen.
+  - Guarded `OverlayWindow.toggle_cursor_mode()` (`if not self.ink_visible: return`), `ToolbarWindow` `switch_cursor` slot, `btn_cursor` disabled/hidden state, and `AppSystemTray.sync_visibility()` (`action_cursor.setEnabled(visible)`).
+- **Tests**: Updated `scratch/test_hotkey_focus_fixes.py:260-273` and `scratch/test_stability.py:75-100`.
+
+### Verification
+- `scratch\verify_suite.py --skip-exe`: `ALL_VERIFY_SUITE_CHECKS: PASS` (14/14).
+- Targeted probe: migration v1→v2 (preserving custom bindings), `btn_visibility` `🐵`/`🙈`, `btn_cursor` `🐒` highlight/unhighlight, `hotkey_id 7` unregistered while hidden & re-registered on reopen, `tray.action_cursor` enabled state (`FULL_NEW_REQ_PROBE: PASS`).
+
+---
+
+## Session - 2026-12-19 15:08 IST (User Documentation Guide & In-App Help Window Polish)
+
+### What Was Done
+- Analyzed Slite's 2026 software documentation guide (`https://slite.com/learn/software-documentation`): user-vs-developer separation, audience-first plain English, scannable task-based structure, consistent terminology/style guide, version/source-of-truth stamps, and discoverability.
+- Created [`docs/USER_GUIDE.md`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/docs/USER_GUIDE.md) — complete plain-English user manual for Pen 11 (60-second quick start, toolbar overview, task how-tos, Gaomon/Wacom/Huion tablet setup & Tablet Profile Mode, full shortcuts tables, Settings & Shortcuts / Safe Mode / excluded apps, troubleshooting with exact error messages & `%LOCALAPPDATA%\Pen11\pen11.log` path, reset/uninstall, and maintenance checklist).
+- Linked `docs/USER_GUIDE.md` from [`README.md`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/README.md#L13).
+- Rewrote `FloatingHelpWindow` (`main.py:5344-5440`) into 5 clear, everyday-English cards (`1. Tools & Visibility`, `2. Colors, Boards & History`, `3. Brush Size & Scrolling`, `4. Shapes, Selecting & Drawing Tablets`, `5. Settings & Helpful Tips`), fixing stale wording (`Always Active` → notes Safe Mode release of `Ctrl+1/2/3` & `Ctrl+Q` in footer, adds Settings/Tablet Profile Mode/Admin UIPI rows), while preserving the Warm Parchment style, `NoFocus` flags, and all 17 test-asserted shortcut substrings.
+- Rebuilt [`dist/Pen 11.exe`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/dist/Pen%2011.exe) via `Pen 11.spec`.
+
+### Verification
+- `py_compile main.py`, `scratch.test_hotkey_focus_fixes` (`7/7` win32 & `7/7` offscreen), `FloatingHelpWindow` layout check (`430×520`, `max_key_w: 162`, `min_desc_w: 188`, `content_h: 1233`).
+- `scratch/smoke_test_exe.py` re-run after rebuild (see final report).
+
+---
+
+## Session - 2026-12-19 15:04 IST (Top-5 Critical Fixes, Resize Follow-up, Adversarial Review Fixes & `dist\Pen 11.exe` Rebuild)
+
+### What Was Done
+- **All 5 Top-Priority Issues Fixed (`main.py`, `storage.py`, `process_manager.py`)**:
+  1. **Hotkey Registry, Arbitration & Remapping**: Added `HOTKEY_SPECS`, `parse_hotkey_string()`, `SettingsAndShortcutsDialog` (Warm Parchment chord editor, duplicate/invalid validation, live `Global`/`Scoped`/`Conflict (1409)` status, `global_tool_hotkeys` safe/global tier switch, `hotkey_excluded_apps` 300 ms per-app pause), `_get_foreground_hkl()`/`VkKeyScanExW`, `WTS_SESSION_UNLOCK` + `TaskbarCreated` re-registration on dedicated unparented hidden tool `_HotKeyMessageWindow` (fixed from `HWND_MESSAGE` so `HWND_BROADCAST` `TaskbarCreated` arrives), `unregister_all()` scoped cleanup, deferred `Ctrl+Q` teardown, and conflict logging.
+  2. **Pen Tablet Profiles & Stylus Hardening**: Added `tablet_foreground_mode` + `set_tablet_foreground_mode()`, `_handle_activation_native_event()` (`WM_MOUSEACTIVATE` + `WM_POINTERACTIVATE`), `_sync_native_hwnd_props(..., ensure_created=True)` on `OverlayWindow.__init__`/`showEvent`/`WinIdChange`, `ToolbarWindow`, and `_OverlayMonitorSurface`, `_tablet_active` latch resets across mode/hide/clear/undo/redo/watchdog/leave-proximity, barrel-button guard, mid-stroke eraser flicker guard, and UIPI elevated foreground warning (`_is_process_elevated`, `_is_hwnd_elevated`).
+  3. **Per-Monitor Mixed-DPI & Fractional-DPI `TileCache`**: Snapped `TileCache` backing pixels to physical integers (`phys_px = max(1, int(round(TILE_SIZE * dpr)))`, disabled `SmoothPixmapTransform`), added `_SceneEventProxy` + `_OverlayMonitorSurface` for ≥2 screens, `DevicePixelRatioChange`/`WinIdChange` refresh on panels, and fixed all multi-monitor adversarial review defects (19 `self.update` → `self._update_scene`, `toggle_background()` unhiding, collapse rebake, `_set_scene_cursor()`, `_enable_select_focus()` surface targeting, `_apply_saved_settings()` calling `set_tablet_foreground_mode()`).
+  4. **Selection OBB, Resize Bounds, Curve Tail & Hollow Shapes**: Added `_expand_obb_to_handle_frame()` (ink half-width expansion + strict orthogonality + 28 px min handle box; fixed `uhx`→`uhy` typo at `L3225`), refit sheared `stroke['obb']` on non-uniform scale, narrowed corner/side radii (`10.0`/`7.0`) for draggable 14×14 center on min strokes, added `_eval_quad_segments()` (no dropped `chord < 0.35` segments, constant light pressure support), unified `mouseReleaseEvent` curve tail closure (`quadTo(last_point, end_pt)` + `raw_points.append(end_pt)`), `_stroke_bounds()` control-point union, outline-only `_stroke_hit_test()`/`_erase_between()` for hollow shapes, and preserved prior `scale_stroke_width` / `Alt+Drag` / cumulative min-max clamp fixes.
+  5. **Lifecycle, Observability, IPC & Test Hygiene**: Added `_setup_logging()` (`%LOCALAPPDATA%\Pen11\pen11.log`), upgraded `_install_crash_hook()` (`sys`/`threading`/`qInstallMessageHandler`), deep-copied mutable `storage.py` settings (`_last_flushed`/`get()`) + `_last_write_error` tracking, session-scoped `PIPE_NAME` + `1.5s` retry + `last_error` dialog (`pipe_timeout`, `access_denied`, `listen_failed`) in `process_manager.py`, omitted `MK_CONTROL` in forwarded `Ctrl+Wheel`, fixed `_explicit_hide`/`_closing` close resurrection, and fixed `test_selection.py` (`offscreen` leak + ink-frame drag anchors), `scratch/test_engine_fixes.py`, `scratch/test_whiteboard_transition.py`, `scratch/test_win11_optimizations.py`. Added `scratch/test_top5_fixes.py` and `scratch/verify_suite.py`.
+- **Standalone Build (`dist\Pen 11.exe`)**:
+  - Rebuilt [`dist/Pen 11.exe`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/dist/Pen%2011.exe) (`23,200,674` bytes, `2026-12-19 15:03:45`) via `.\venv\Scripts\python.exe -m PyInstaller "Pen 11.spec" --noconfirm`.
+
+### Verification & Measured Benchmarks
+- **`scratch\verify_suite.py` (all 14 test runs + exe freshness + `smoke_test_exe.py`)**: `ALL_VERIFY_SUITE_CHECKS: PASS` (`py_compile`, `test_selection` 12/12 offscreen & win32, `test_crash`, `test_engine_fixes` 10/10, `test_fixes` 4/4, `test_whiteboard_transition` 3/3, `test_win11_optimizations` 4/4 win32 & 3/4 + 1 skip offscreen, `test_hotkey_focus_fixes` 7/7 win32 & offscreen, `test_stability`, `test_perf_optimizations`, `test_top5_fixes` 5/5 win32 & offscreen). Expected live host notice: `WARNING: Shortcut Ctrl+] is already in use by another app.`
+- **Clean-room exe smoke test**: `2 visible windows, 2 WS_EX_NOACTIVATE`, duplicate launch exited `0` cleanly while primary survived `WAKEUP`, zero crash logs (`CLEAN_ROOM_EXE_SMOKE_TEST: PASS`).
+- **Additional Win32/DPR probes**: `TileCache` oblique highlighter AA diff `max_alpha_diff=0` (`diffs_gt_2=0`) at DPR `1.1`, `1.33`, and `1.5`; `_HotKeyMessageWindow` `GA_PARENT==Desktop: True`, `WM_HOTKEY` and `WM_TASKBARCREATED` delivery verified.
+- **Benchmarks (`test_perf_optimizations`)**: Idle WS `112.39 MB` / Priv `52.27 MB`; 5k-stroke delta `19.57 MB`; 5k hit-test `0.1550 ms` (`select click 17.192 ms`); 5k full rebake `260.21 ms` / single-tile erase `26.030 ms`; 1k live move `13.343 ms` (`0.0134 ms`/event, `0.965 ms`/64×64 paint).
+
+### Next Steps / Hardware Limits
+- Manually validate on physical dual-monitor mixed-DPI hardware and a physical Gaomon M1230 stylus (tablet per-app profile switching with `tablet_foreground_mode` enabled, barrel buttons, and elevated apps).
+
+---
+
+## Session - 2026-12-15 19:57 IST (Senior Systems & Performance Optimization, Adversarial Audit Fixes, and `.exe` Rebuild)
+
+### What Was Done
+- **Engine & Memory Architecture Overhaul (`main.py`)**:
+  - Replaced monolithic full-screen `QPixmap` canvas cache with sparse `256×256` HiDPI [`TileCache`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/main.py#L1170) (lazy tile allocation, fractional-DPR seamless `blit()`, empty-tile eviction, `0 MB` idle backing store) and unparented floating UI panels (`parent=None` in `MainAppCoordinator`) so `OverlayWindow.hide()` frees compositor & tile memory while ink is hidden.
+  - Replaced eager per-stroke `QPainterPathStroker` `'hit_path'` bloat with a `128×128` Spatial Hash Grid (`@property paths` setter invalidation + `_compute_spatial_sig()`), cached `bounds`, Bézier midpoint polyline evaluation (`_eval_curve_polyline`), analytical capsule hit-testing, and $O(N+M)$ `_finish_erase_action()`.
+  - Added `1.5 px` pointer thinning, $O(1)$ incremental live variable-pressure segment buffering (`_live_segs`), single reused `QPen` in `_draw_stroke()` / `paintEvent()`, partial `dirty_rect` rebakes, compact invertible `QTransform` delta undo (`'deltas'` with legacy `'states'` & `'hit_path': None` compatibility), capped `MAX_CLEAR_UNDOS = 10`, $O(1)$ `id(stroke)` identity lookups, 32-entry DPR-aware LRU `_cursor_cache` (`148×148` no-clip cursor), and removed synchronous `gc.collect(0)` pauses.
+- **Zero-`QGraphicsEffect` UI & Win32 Hardening (`main.py`, `storage.py`, `process_manager.py`)**:
+  - Eliminated all `QGraphicsOpacityEffect` / `QGraphicsDropShadowEffect` usage (`FadeTooltip` uses `windowOpacity` + shared `_FadeTooltipEventFilter`; `FloatingColorPalette` paints `QRadialGradient` halo; `ToolbarWindow` uses `[cursorMuted="true"]` QSS + `_ButtonOpacityState` compat shim).
+  - Reused fixed `cursor_menu` buttons, fixed `ToolbarWindow.start_expand()` height freeze by animating `minimumHeight`, eliminated startup jump (apply settings before `show()`), fixed detached palette persistence across hide/unhide, moved `Ctrl+Q` to always-global (`register_global`), dropped global `app.installNativeEventFilter()` overhead, added Win32 EcoQoS (`_set_idle_power_mode`), typed isolated `WinDLL` handles, and diff-gated `SWP_FRAMECHANGED` / `SetWindowDisplayAffinity`.
+  - Fixed all 12 findings from adversarial review: `_on_screens_changed` undo/redo delta conjugation, `_apply_undo_redo_finish` unrelated selection preservation, `SELECT` activation Z-order callback, single-click visible dots (`drawPoint` + `c <= 1e-8` segment eraser projection), `TabletRelease(0.0)` contact pressure preservation, uniform-to-variable live transition repaint, fractional DPR `blit()`, wide stroke `_selection_dirty_rect()`, isolated `_attach_connection()` IPC handler in [`process_manager.py`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/process_manager.py), and durable `_needs_fsync` + `Path` settings management in [`storage.py`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/storage.py).
+- **Standalone Build (`dist/Pen 11.exe`)**:
+  - Rebuilt [`dist/Pen 11.exe`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/dist/Pen%2011.exe) via `.\venv\Scripts\pyinstaller.exe --noconfirm --clean "Pen 11.spec"` (and fixed `MainAppCoordinator._on_tool_switched('shape')` -> `_hide_popup_menus(hide_shape=(tool_name != 'shape'))` so clicking `btn_shape` keeps `shape_menu` open cleanly to select all 6 shapes).
+
+### Verification & Measured Benchmarks
+- **Unit & Integration Suites (Win32 QPA)**: `py_compile`, `test_selection` (`2/2`+geometry), `test_crash`, `scratch/test_fixes.py` (`4/4`), `scratch/test_engine_fixes.py` (`10/10`), `scratch/test_whiteboard_transition.py` (`3/3`), `scratch/test_stability.py` (PASS), `scratch/test_win11_optimizations.py` (`4/4`), `scratch/test_hotkey_focus_fixes.py` (`7/7`), [`scratch/test_perf_optimizations.py`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/scratch/test_perf_optimizations.py) (PASS), and `scratch/smoke_test_exe.py` (`UNIT_HARDENING_CHECKS: PASS`, `CLEAN_ROOM_EXE_SMOKE_TEST: PASS`).
+- **Benchmarks vs Pre-Optimization Baseline**:
+  - Idle Working Set / Private: `126.30 MB` / `57.66 MB` (was `131.04 MB` / `61.93 MB`, `0` cache tiles)
+  - 5,000-Stroke Memory Delta: `+19.88 MB` (was `+82.82 MB`, **-76% RAM**)
+  - 5,000-Stroke Select Hit-Test: `0.2358 ms` (was `15.21 ms`, **64× faster**)
+  - 5,000-Stroke Erase (Single Tile / Full Rebake): `30.271 ms` / `390.12 ms` (was `1,008.75 ms`, **33× / 2.6× faster**)
+  - 1,000-Pt Live Stylus Stroke: `0.0209 ms`/move, `1.311 ms`/64×64 paint (was `15.48 ms`/frame $O(N^2)$)
+
+---
+
+## Session - 2026-12-15 12:15 IST (Freeze & Packaging Audit, Single-Instance Crash Fix, and Clean Compile of `dist\Pen 11.exe`)
+
+### What Was Done
+- **PyInstaller Audit & Packaging Fixes (`Pen 11.spec`, `storage.py`, `process_manager.py`, `main.py`)**:
+  - Audited `Pen 11.spec`, `main.py`, `storage.py`, `process_manager.py`, `version_info.txt`, and `venv` (Python `3.14.7`, `PyInstaller 6.22.2`, `PyQt6 6.11.0`, `PyQt6-Qt6 6.11.1` via `pen11_global_site.pth`).
+  - Excluded dangling `'qpdf.dll'` (whose `qt6pdf.dll` dependency was already stripped) and unused global packages (`'PyQt5'`, `'PySide2'`, `'PySide6'`, `'keyboard'`, `'numpy'`, `'PIL'`, `'tkinter'`) in `Pen 11.spec`.
+  - Fixed a real pre-existing silent crash in [`process_manager.py`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/process_manager.py): `_on_new_connection()` called non-existent `conn.disconnectFromClient()` on `QLocalSocket` (raising `AttributeError` and crashing the running primary `.exe` whenever a second copy launched!). Replaced with `conn.close()` + multi-connection drain loop, client `socket.flush()`/`socket.close()`, and added a Win32 named mutex (`Local\Pen11_SingleInstance_Mutex_v1`) to eliminate Windows multi-pipe startup races.
+  - Hardened [`storage.py`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/storage.py#L27) `APPDATA` resolution (`APPDATA` -> `LOCALAPPDATA` -> `~/AppData/Roaming`) so an empty `APPDATA` env var never falls back to CWD (`'.'`).
+  - Added `_safe_screen_rect()` (`1920x1080` fallback when `QApplication.primaryScreen()` is `None`), frozen `resource_path()` executable-dir fallback, and `_install_crash_hook()` writing unhandled tracebacks to `%LOCALAPPDATA%\Pen11\pen11_crash.log` in `main.py`.
+- **Standalone Build & Clean-Room Verification**:
+  - Removed stale Oct-2026 `build/` and `dist/` outputs and built [`dist/Pen 11.exe`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/dist/Pen%2011.exe) (`23,053,906` bytes) via `.\venv\Scripts\python.exe -m PyInstaller "Pen 11.spec" --noconfirm --clean`.
+  - Created [`scratch/smoke_test_exe.py`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/scratch/smoke_test_exe.py) and ran it in an isolated environment (`PATH=C:\Windows\System32;C:\Windows`, temp `APPDATA`/`LOCALAPPDATA`/`TEMP`, copied `.exe`).
+
+### Verification
+- `scratch/smoke_test_exe.py`:
+  - `UNIT_HARDENING_CHECKS: PASS` (`SettingsManager`, `_safe_screen_rect`, `SingleInstanceGuard` mutex + `WAKEUP`)
+  - Clean-room `Pen 11.exe`: 2 visible Win32 windows with `WS_EX_NOACTIVATE`, second `Pen 11.exe` exited `0` cleanly while primary survived `WAKEUP`, zero `pen11_crash.log` errors (`CLEAN_ROOM_EXE_SMOKE_TEST: PASS`), `PDF_MATCH_COUNT=0` in `EXE-00.toc`.
+- Full test matrix (`py_compile`, `scratch/test_hotkey_focus_fixes.py` `7/7` Win32 & `7/7` Offscreen, `scratch/test_win11_optimizations.py` `4/4`, `test_selection.py` `8/8`, `test_crash.py`, `scratch/test_whiteboard_transition.py` `3/3`, `scratch/test_fixes.py` `4/4`, `scratch/test_engine_fixes.py` `10/10`, `scratch/test_stability.py`): ALL PASSED (`FULL_MATRIX_PASSED`).
+
+---
+
+## Session - 2026-12-13 21:55 IST (In-App `i` Info Button & Non-Activating `FloatingHelpWindow`)
+
+### What Was Done
+- **Compact `i` Info Button (`ToolbarWindow` in `main.py`)**:
+  - Added `ShortcutSignals.toggle_help` signal and a compact `24x24` circular `btn_info` (`"i"`, `objectName="infoBtn"`, `FocusPolicy.NoFocus`, `FadeTooltip` via `_install_fade_tooltip`) below `btn_clear`.
+  - Tightened toolbar layout spacing (`8px`) and bottom margin (`12px`), added `btn_info` to `_collapsible_widgets` so it hides smoothly inside the `80px` collapsed pill (`Ctrl+Shift+2`), and replaced hardcoded `557` collapse/expand height fallbacks with dynamic `sizeHint().height()`.
+  - Left `btn_info` outside `_set_active_tool()` so clicking `i` works in both Drawing Mode and Cursor Mode (`68%` dimmed pill button, full `1.0` opacity Help window) without changing the active tool.
+- **Warm Parchment `FloatingHelpWindow(FloatingPanel)` (`main.py`)**:
+  - Created scrollable Warm Parchment Help overlay (`430x520` default, monitor work-area clamped via `prepare_for_screen()`, fixed-size before `fade_in(160)` with matching `sizeHint()` for drag clamping) featuring a draggable header and top-right circular cross (`✕`) close button (`btn_close`, `NoFocus`, `_install_fade_tooltip`, `fade_out(120)`).
+  - Strictly non-activating (`WS_EX_NOACTIVATE`, `WindowDoesNotAcceptFocus`, `WA_ShowWithoutActivating`, `WM_MOUSEACTIVATE -> MA_NOACTIVATE`, `NoFocus` on `scroll`/`viewport`/`verticalScrollBar`/`btn_close`, `NoTextInteraction` on labels, and `_opacity_anim.stop()` cleanup in `closeEvent`).
+  - Documented all verified shortcuts, mouse/wheel/drag gestures, brush/shape/selection rules, stylus support, tray menu, and Cursor/background modes across 4 structured cards (`Ctrl+1/2/3`, `Ctrl+Alt+S`, `Ctrl+Shift+1/2`, `Ctrl+Z/Y/Shift+Z`, `Ctrl+P`, `Ctrl+B`, `Ctrl+Shift+C`, `Ctrl+Q`, `Shift + Wheel`, `Ctrl+]/[`, `Ctrl+Alt+=/-`, 400 ms hold presets, `Ctrl/Alt+Wheel`, `Shift + Drag`, `Delete/Backspace/Esc`).
+- **Lifecycle Integration & Adversarial Hardening (`main.py` & `scratch/test_hotkey_focus_fixes.py`)**:
+  - Anchored `toggle_help()` horizontally against `self.toolbar` (`FloatingPanel._smart_position(..., self.toolbar, prefer_left=True, gap=8)` + `_clamp_to_screen`) for zero toolbar overlap (`0 px` intersection).
+  - Wired symmetric panel dismissal (`signals.dismiss_transient_flyouts.emit()`, `FadeTooltip.instance().hide_immediately()`, `hide_size_feedback()`, docked `color_palette` fade-out, and fading out `help_window` when opening `ClickMenuButton` flyouts, docked `color_palette`, or size preset `QMenu`s).
+  - Included `self.help_window` in `MainAppCoordinator.enforce_z_order()`, `hide_toolboxes()` (`instant_hide()`), and `_quit_app()` (`.close()`).
+  - Connected `button.destroyed` cleanup in `ToolbarWindow._update_cursor_mode_fade()` to prevent deleted `cursor_menu` action buttons from leaking in `_cursor_mode_button_effects`.
+  - Added `test_info_button_and_help_window` in [scratch/test_hotkey_focus_fixes.py](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/scratch/test_hotkey_focus_fixes.py).
+
+### Verification
+- `py_compile main.py`: Exit code `0`.
+- Real Win32 Windows Platform: `scratch/test_hotkey_focus_fixes.py` (`7/7` OK including `WS_EX_NOACTIVATE`, `MA_NOACTIVATE`, `['hw', 'tb', 'ov']` Z-order, zero overlap, docked palette mutual dismissal, and Cursor Mode click), `scratch/test_win11_optimizations.py` (`4/4` OK), `test_selection.py` (`8/8` OK), `test_crash.py` (PASS), `scratch/test_whiteboard_transition.py` (`3/3` OK), `scratch/test_fixes.py` (`4/4` OK), `scratch/test_engine_fixes.py` (`10/10` OK), `scratch/test_stability.py` (PASS).
+- Offscreen Platform (`QT_QPA_PLATFORM=offscreen`): `scratch/test_hotkey_focus_fixes.py` (`7/7` OK).
+
+---
+
+## Session - 2026-12-13 21:25 IST (Desktop Non-Activating Focus, Cursor Recovery, Hotkey Scoping & Brush Resize Fixes)
+
+### What Was Done
+- **Non-Activating Overlay & Floating UI Architecture (`main.py`)**:
+  - Updated `_user32 = ctypes.WinDLL("user32", use_last_error=True)` with explicit 64-bit safe `argtypes`/`restype` declarations (`_GetWindowLong`, `_SetWindowLong`, `SetWindowPos`, `GetWindow`, `GetWindowRect`, `SetWindowDisplayAffinity`, `IsWindow`, `IsWindowVisible`, `GetForegroundWindow`, `SetForegroundWindow`, `GetWindowThreadProcessId`, `VkKeyScanW`).
+  - Added shared Win32 helpers `_valid_hwnd`, `_apply_win32_exstyle`, `_set_topmost_noactivate`, and `_handle_noactivate_native_event` (avoiding PyQt6 6.11 `super().nativeEvent(...)` C++ virtual dispatch segfaults by returning `(False, 0)` cleanly).
+  - Applied `WindowDoesNotAcceptFocus` + `WA_ShowWithoutActivating` + `WS_EX_NOACTIVATE` + `WM_MOUSEACTIVATE -> MA_NOACTIVATE` across `FadeTooltip` (`WindowStaysOnTopHint`), `SizeFeedback` (`WindowTransparentForInput`, `WA_QuitOnClose=False`, topmost refresh), `FloatingPanel`, `CustomHoverMenu` (`NoFocus` action buttons), `FloatingColorPalette` (`NoFocus` swatch buttons), and `ToolbarWindow` (`closeEvent` cleanup, topmost non-blocking size `QMenu.popup`).
+  - Removed unconditional `self.setFocus()` from `OverlayWindow.mousePressEvent`; `OverlayWindow` stays `NoFocus` + `WS_EX_NOACTIVATE` in all drawing/shape/eraser/cursor modes, only activating on `WM_LBUTTONDOWN` / `WM_POINTERDOWN` in `ToolMode.SELECT` after capturing `_prev_foreground_hwnd` and cleanly restoring OS focus + `WS_EX_NOACTIVATE` via `_restore_foreground_and_noactivate()` when leaving `SELECT`, deselecting (`Esc`), empty lasso release, deletion (`Delete`/`Backspace`), `undo()`, `redo()`, or hiding ink.
+  - Removed `self.toolbar.activateWindow()` from `MainAppCoordinator.wakeup()`.
+- **Two-Tier Hotkey Manager (`Win32HotKeyManager` & `_HotKeyMessageWindow` in `main.py`)**:
+  - Bound `RegisterHotKey`/`UnregisterHotKey` to a dedicated hidden `_HotKeyMessageWindow` HWND on Windows desktop (with offscreen guard, `IsWindow` shutdown check, `removeNativeEventFilter` teardown, and null-safe `msg.hWnd` matching in `nativeEventFilter`).
+  - Kept `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Ctrl+Alt+S`, `Ctrl+Shift+1`, and `Ctrl+Shift+2` always-global (per user workflow choice so `Ctrl+1/2/3` pull out of Cursor Mode), while moving `Ctrl+Q` to Drawing-Scoped (`register_scoped`) alongside `Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`, `Ctrl+Shift+C`, `Ctrl+]`, `Ctrl+[`, `Ctrl+Alt+=`, `Ctrl+Alt+-`, `Ctrl+P`, and `Ctrl+B`.
+  - Enabled OS key-repeat (`allow_repeat=True`, omitting `MOD_NOREPEAT`) for size shortcuts, added layout-aware `_resolve_unshifted_vk`, added `Ctrl+Alt+=` / `Ctrl+Alt+-` collision-safe backup chords, and surfaced one-time session conflict alerts (`ERROR_HOTKEY_ALREADY_REGISTERED` 1409) via console warning and `QSystemTrayIcon.showMessage`.
+- **Cursor Mode, Hidden Canvas, Whiteboard & Z-Order State Machine (`main.py`)**:
+  - Upgraded `set_click_through()` to flush `GWL_EXSTYLE` via `SetWindowPos(..., HWND_TOPMOST, ..., SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED)` and invoke `MainAppCoordinator.enforce_z_order()` bottom-to-top (`OverlayWindow` -> `ToolbarWindow` -> `FloatingColorPalette` -> `CustomHoverMenu`s -> `SizeFeedback` -> `FadeTooltip`) without activating windows.
+  - Updated `set_mode()` to unhide ink when switching to any active drawing/editing tool (`HIGHLIGHTER`, `ERASER`, `SHAPE`, `SELECT`, `PEN`), reset opaque Whiteboard/Blackboard backgrounds back to `TRANSPARENT` when entering `ToolMode.CURSOR`, eliminated double `set_mode()` execution in `toggle_cursor_mode()` via `_emit_mode_sync_signal()`, fixed `toggle_cursor_mode()` when hidden (`self.mode != CURSOR` preserved), fixed `toggle_background()` toolbar sync when recovering from Cursor mode, and updated `paintEvent()` to skip opaque fills while `ink_visible` is `False`.
+  - Hardened `_forward_wheel_to_underlying()` (`_WindowFromPoint` null guard, skip `WS_EX_TRANSPARENT` overlays, negate `WM_MOUSEHWHEEL` horizontal delta) and `Esc` in `SELECT` mode (cancel active lasso/drag before clearing selection).
+- **Resizing Reliability (`main.py`) & Regression Tests (`scratch/test_hotkey_focus_fixes.py`)**:
+  - Added `ToolMode.SHAPE` support to `_step_size()`, emitted `"Shape"` feedback anchored to `ToolbarWindow.btn_shape`, wired size presets to emit `switch_*` in sync with `change_*_size`, connected `signals.size_changed` to `_save_current_sizes(*_args)`, and implemented `Shift + Mouse Wheel` resizing (with 120-tick accumulator, horizontal-tilt `angleDelta().x()` support, `Ctrl|Alt` scroll forwarding priority, and mid-drag guard) in `OverlayWindow.wheelEvent()`.
+  - Updated `SHAPE` Shift-snap to use `event.modifiers() | QApplication.queryKeyboardModifiers()`.
+  - Created comprehensive test suite [scratch/test_hotkey_focus_fixes.py](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/scratch/test_hotkey_focus_fixes.py) covering non-activating styles, `SELECT` focus capture/restore (`WM_RBUTTONDOWN` vs `WM_LBUTTONDOWN`), hotkey tiers & `msg.hWnd` `WM_HOTKEY` dispatch, hidden/cursor/whiteboard recovery without double `set_mode()`, `Shape` + `Shift + Wheel` resizing, one-time conflict warnings, and Win32 Z-order (`['sf', 'tb', 'ov']`).
+
+### Verification
+- `py_compile`: Clean on `main.py`, `storage.py`, `process_manager.py`, `test_crash.py`, `test_selection.py`, `scratch/test_hotkey_focus_fixes.py`.
+- Real Win32 Windows Platform (`faulthandler` enabled):
+  - `scratch/test_hotkey_focus_fixes.py`: `6/6` tests OK (also observed live OS conflict warning `Shortcut Ctrl+] is already in use by another app.` confirming why fallback `Shift+Wheel` and `Ctrl+Alt+=/-` were essential).
+  - `scratch/test_win11_optimizations.py`: `4/4` tests OK (`GetPropW` tablet service flags, stroke hit cache, hotkey scoping, palette redock).
+- Offscreen Platform (`QT_QPA_PLATFORM=offscreen`, `faulthandler` enabled):
+  - `test_selection.py`: `8/8` tests OK; `test_crash.py`: PASS; `scratch/test_whiteboard_transition.py`: `3/3` tests OK; `scratch/test_fixes.py`: `4/4` tests OK; `scratch/test_engine_fixes.py`: `10/10` tests OK; `scratch/test_stability.py`: `PASS`; `scratch/test_hotkey_focus_fixes.py`: `6/6` tests OK.
+
+### Next Steps
+- Manually verify end-to-end desktop workflow on Windows 11 (`run.bat` -> draw on Chrome/VS Code without losing focus -> switch Cursor Mode `Ctrl+Shift+1` -> return via `Ctrl+1`/`Ctrl+Shift+1` -> resize with `Shift + Wheel` & `Ctrl+Alt+= / -` -> hold `Ctrl+[` for repeat).
+- Optional: sync `shortcuts.js` and `PEN11_NOTION_GUIDE.md` if documenting `Shift + Wheel` and `Ctrl+Alt+= / -` publicly.
+
+---
+
 ## Session - 2026-11-26 19:18 IST (Pen 11 Website 2026 Engineering, Security, CWV, WCAG 2.2 & SEO Remediation)
 
 ### What Was Done
@@ -23,9 +263,11 @@
 - Python static audit (`tinyhtml5`, `tinycss2`, `json`, `xml`): 0 inline `style=`, 0 inline event handlers, 0 CSS parse errors, 0 `transition: all`, 0 `'unsafe-inline'` directives, all JSON-LD/manifest/sitemap/asset links valid.
 - Follow-up WCAG 2.2 AA `axe-core` audit triggered by CI `quality-gates` failure surfaced 7 contrast/focus/target issues (`terminal-card` `.bento-card code` override, `.text-win-blue` `#0078D4` -> `#60CDFF`, `.download-meta-note`, `.hotkey-search-icon`, `.site-footer` text buttons, FAQ `<summary>` target padding `min-height: 56px`, `tabindex="0"` + `role="region"` on horizontally scrollable tables/`<pre>`, and removing `content-visibility: auto` to prevent un-scrolled theme transition lag).
 - Re-verified `0` blocking `axe-core` WCAG 2.2 AA violations across all 6 matrices (Light & Dark at `1280x800`, `768x1024`, `375x812`) plus full Headless Chrome CDP suite passing cleanly.
+- Pushed commits `e0383a8`, `7889f8c`, `5cd4f23`, `4492588`, and `f7ce399` to `origin/main` (separating strict CSP verification from `{ bypassCSP: true }` `axe-core` stylesheet preload in `.github/workflows/deploy.yml`).
+- Confirmed GitHub Actions run `45836253267` (`Deploy Pen 11 Website`) passed both `Static, Security, A11y & Responsive Gates` and `Deploy to GitHub Pages`, and verified `HTTP 200` on both `https://pen-11.pages.dev/` (with zero-`'unsafe-inline'` CSP, `X-Frame-Options: DENY`, and `Cache-Control: public, max-age=0, must-revalidate`) and `https://narayan6204.github.io/Pen-11/`.
 
 ### Next Steps
-- Confirm `Deploy Pen 11 Website` completes green on GitHub Actions and verify both `https://pen-11.pages.dev/` and `https://narayan6204.github.io/Pen-11/`.
+- Continue unrelated local desktop work in `main.py`, `storage.py`, and `test_selection.py` when ready.
 
 ---
 
@@ -889,3 +1131,41 @@
 
 ### Next Steps
 - Capture final website screenshots and prepare the website-only NIELIT project report and test evidence.
+
+## Session - 2026-12-19 20:23 IST (Selection Drag Z-Order Fix + 47-Test Crash Battery Hardening)
+
+### What Was Done
+- Fixed `ToolMode.SELECT` drag flicker (`CT-25`) and 200-stroke drag latency (`CT-28`):
+  - Bound Win32 `GWLP_HWNDPARENT` panel ownership via `_set_win32_owner` (`MainAppCoordinator._bind_floating_owners`) so Win32 never lets `OverlayWindow` overlap `ToolbarWindow`, `FloatingColorPalette`, `FloatingHelpWindow`, `SizeFeedback`, size menus, or `FadeTooltip`.
+  - Updated `enforce_z_order()` and `_set_topmost_noactivate()` to chain top-to-bottom (`HWND_TOPMOST` -> `prev_hwnd` via `SWP_NOACTIVATE`), and removed synchronous `SWP_FRAMECHANGED` from `_handle_activation_native_event` + kept `OverlayWindow._restore_foreground_and_noactivate()` preserving Z-order.
+  - Added HiDPI pixmap drag caching (`_prepare_selection_drag_cache` / `_apply_selection_drag_delta`), cutting 200-stroke `SELECT` drag frame time from `56.87 ms/frame` down to `2.99 ms/frame`.
+- Resolved all crash-battery Part 1 & Part 2 failures across `storage.py`, `process_manager.py`, and `main.py`:
+  - `CT-01`/`CT-06`: Missing `HOME`/`USERPROFILE` fallback to `TEMP`/system temp dir in `SettingsManager.__init__`, strict hotkey chord validator `_is_valid_hotkey_chord()`.
+  - `CT-10`: Restricted `SingleInstanceGuard.try_acquire()` IPC `WAKEUP` probe strictly to `if already_running:`.
+  - `CT-03`/`CT-12a`/`CT-12b`: Early `_early_excepthook` under `__main__`, `_flush_log_handlers()`, unexpected `OverlayWindow.close()` shutdown callback (while ignoring `spontaneous()` `Alt+F4`), and module-level `cleanup_app_exit()`.
+  - `CT-13a..e`/`CT-14a..c`/`CT-15c..e`: Finite coordinate/rect/pressure clamping guards, `steps=min(256, ...)` in `_path_fully_contained`, tracked spatial bounds, and `try..finally: end()` across all `QPainter` instances.
+  - `CT-17a..b`/`CT-18`/`CT-19`: `_finish_tablet_active_interaction()` at last valid point (never driver `(0, 0)`) and Eraser auto-mode restore on proximity exit or `pressure<=0` lift.
+  - `CT-22`/`CT-23`/`CT-24`/`CT-26`: `FadeTooltip.active_instance()` + shutdown ordering, responsive `ToolbarWindow._apply_viewport_density()`, non-modal non-activating `_show_about`, `WS_EX_NOACTIVATE` size menus dismissed on collapse/hide, and `_restore_timer` stopped on `showMinimized()`.
+  - `CT-27`/`CT-30`/`CT-31a`: `WTSRegisterSessionNotification` rebind on `WinIdChange`, `TaskbarCreated` Z-order restore, periodic HKL refresh, `$O(1)$` `_spatial_evict_front` + incremental `MAX_STROKES` tile rebake + `_prune_undo_refs` index shifting, and `_ensure_backing_store_current()` for mid-stroke resize / DPR jumps.
+- Rebuilt `dist/Pen 11.exe` (`23,220,022` bytes) via `Pen 11.spec`.
+
+### Validation
+- `scratch/verify_suite.py`: `ALL_VERIFY_SUITE_CHECKS: PASS` (including `py_compile`, `test_selection`, `test_crash`, `test_engine_fixes`, `test_fixes`, `test_whiteboard_transition`, `test_win11_optimizations`, `test_hotkey_focus_fixes`, `test_stability`, `test_perf_optimizations`, `test_top5_fixes`, and `smoke_test_exe`).
+- `scratch/crash_battery_part1.py`: 18 `PASS`, 1 `INFO` (`CT-10` race reproduction), 0 `FAIL`.
+- `scratch/crash_battery_part2.py`: `PASS=28 FAIL=0 FREEZE=0 CRASH=0 TOTAL=28`.
+
+### Next Steps
+- Optional: manual visual smoke check with live pen tablet input (`Shift + Wheel`, `SELECT` drag over Chrome/Explorer, `Alt+Tab` / `Win+D`).
+
+## Session - 2026-12-19 20:54 IST (v2.3.0 Binary Rebuild, Website & Docs Sync, Publish Prep)
+
+### What Was Done
+- Bumped application version to `v2.3.0` (`2.3.0.0`) in `version_info.txt` and `AppSystemTray._show_about()` in `main.py`, and created root MIT `LICENSE` (fixing the 404 license link on the website).
+- Fixed a critical defect caught by adversarial audit in `ToolbarWindow._apply_viewport_density()` (`main.py`): removed four trailing initialization statements (`_size_menus = []`, `_density_mode = None`, `_collapsed_target_height = 80`, `_shape_icon_size = 24`) that had overwritten computed compact/ultra density tiers and wiped size menus right after creation.
+- Rebuilt `dist\Pen 11.exe` (`23,218,820` bytes, `22.1 MB`, SHA-256 `31DDAC86491105954762619E6931ED29BB8C20E028B0713E0DF39C799FDCCC95`), `dist\Pen11-x64.exe` (`23,218,820` bytes), and `dist\Pen-11-v2.3.0-Windows.zip` (`22,972,581` bytes, `21.9 MB`, SHA-256 `E4DD2FF7C38B01B58EE6118E65A6D8728276298CF269A1C17BE770268E97C1DA`).
+- Updated `.github/workflows/build.yml` (`python-version: '3.12'`, `pip install -r requirements.txt`, dynamic `$tag` archive naming & glob uploads) and `.github/workflows/deploy.yml` (mock GitHub release tag `'v2.3.0'`).
+- Synchronized `web/index.html`, `web/js/github-release.js` (`CACHE_KEY` `v4`, `v2.3.0` fallback metadata/sizes), `web/js/shortcuts.js` (19 shortcuts with `Shift+Wheel`, `Ctrl+Y`/`Ctrl+Shift+Z`, `Esc`, `+1/+5/+10` step descriptions, `Ctrl+Shift+1` vs `Ctrl+Shift+2` swap), `web/sitemap.xml` (`2026-12-19`), `README.md`, `docs/USER_GUIDE.md`, and `docs/PEN11_NOTION_GUIDE.md`.
+
+### Validation & Blockers
+- Re-running `scratch/verify_suite.py`, `crash_battery_part1.py`, `crash_battery_part2.py`, and static `web/` audit after final edits.
+- Remote upload blocker verified via CLI + browser check (`github.com` / `dash.cloudflare.com`): `git.exe`, `gh.exe`, `node`, and `wrangler` are not installed on this machine, and neither GitHub nor Cloudflare has an active browser sign-in or CLI token. Requires user authorization/sign-in to commit/push `main`, tag `v2.3.0`, and deploy Cloudflare/GitHub Pages.

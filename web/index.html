@@ -49,14 +49,14 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..600,0..1,0&icon_names=animation,bolt,check_circle,close,co_present,code,crop_rotate,dark_mode,dashboard_customize,description,desktop_windows,download,draw,edit_note,expand_more,explore,folder_zip,grid_view,history,info,keyboard,light_mode,lock,memory,mouse,open_in_new,palette,photo_library,save,school,search,search_off,shield,speed,star,terminal,verified,visibility&display=block">
 
   <!-- Stylesheets -->
-  <link rel="stylesheet" href="css/00-tokens.css?v=20261126">
-  <link rel="stylesheet" href="css/01-layout.css?v=20261126">
-  <link rel="stylesheet" href="css/02-components.css?v=20261126">
-  <link rel="stylesheet" href="css/03-motion.css?v=20261126">
-  <link rel="stylesheet" href="css/05-warm-theme.css?v=20261126">
+  <link rel="stylesheet" href="css/00-tokens.css?v=20261219">
+  <link rel="stylesheet" href="css/01-layout.css?v=20261219">
+  <link rel="stylesheet" href="css/02-components.css?v=20261219">
+  <link rel="stylesheet" href="css/03-motion.css?v=20261219">
+  <link rel="stylesheet" href="css/05-warm-theme.css?v=20261219">
 
   <!-- Immediate Synchronous Theme Resolver (Prevents FOUT & Satisfies Zero-Unsafe-Inline CSP) -->
-  <script src="js/theme-init.js?v=20261126"></script>
+  <script src="js/theme-init.js?v=20261219"></script>
 
   <!-- Schema.org Unified JSON-LD Graph for Search & AI Overviews -->
   <script type="application/ld+json">
@@ -91,11 +91,12 @@
         "operatingSystem": "Windows 10, Windows 11",
         "applicationCategory": "UtilitiesApplication",
         "applicationSubCategory": "Screen Annotation & Presentation Tool",
-        "description": "Free open-source Windows screen annotation tool with pressure-sensitive inking, Selection Mode, precision shapes, click-through Cursor mode, bounded tool sizes, and native Win32 hotkeys.",
+        "description": "Free open-source Windows screen annotation tool with pressure-sensitive inking, Tablet Profile Mode, 15 remappable Win32 hotkeys, zero-flicker OBB Selection Mode, precision shapes, sparse 256x256 HiDPI TileCache, and click-through Cursor Mode.",
         "url": "https://pen-11.pages.dev/",
         "downloadUrl": "https://github.com/Narayan6204/Pen-11/releases/latest",
-        "softwareVersion": "2.2.0",
-        "fileSize": "24.5MB",
+        "softwareVersion": "2.3.0",
+        "dateModified": "2026-12-19",
+        "fileSize": "22.1 MB",
         "license": "https://opensource.org/licenses/MIT",
         "isAccessibleForFree": true,
         "softwareRequirements": "Windows 10 or Windows 11 desktop environment",
@@ -107,16 +108,16 @@
           "https://pen-11.pages.dev/assets/screenshot_cursor.png"
         ],
         "featureList": [
-          "Native Win32 RegisterHotKey engine with intelligent scoped shortcuts",
-          "Incremental high-DPI backing cache with live vector selection",
-          "Animated Qt toolbar transitions",
-          "Oriented Bounding Box (OBB) vector transformation and lasso",
-          "Dedicated Precision Shapes toolbox (Line, Arrow, Rectangle, Rounded Rect, Circle, Triangle)",
-          "Modular floating color palette, temporary size feedback, and high-DPI Windows 11 system tray integration",
-          "Bounded Pen, Highlighter, and Eraser sizes for predictable rendering",
-          "Dedicated Selection Mode for lasso, move, rotate, scale, recolor, and delete",
-          "Incremental drawing cache with bounded 50,000-path and 5,000-entry history limits",
-          "Zero window focus stealing during presentations"
+          "15 remappable native Win32 RegisterHotKey shortcuts with Safe Mode and per-app exclusions",
+          "Sparse 256x256 HiDPI TileCache and 128x128 spatial hash grid with O(1) 50,000-stroke eviction",
+          "Zero-flicker Oriented Bounding Box (OBB) vector selection with HiDPI pixmap drag cache and GWLP_HWNDPARENT window ordering",
+          "Tablet Profile Mode (Activate on Draw) for Gaomon, Wacom, and Huion pen tablets",
+          "Hardware WDDM non-trailing cursor (up to 64x64 px) with Shift+Mouse Wheel continuous nib resizing",
+          "Dedicated Precision Shapes toolbox (Line, Arrow, Rectangle, Rounded Rect, Circle, Triangle) with Shift-constrain",
+          "Responsive 3-tier toolbar density scaling (normal, compact, ultra) for high-DPI and small displays",
+          "In-app non-activating FloatingHelpWindow shortcut reference (i) and Tray Settings & Shortcuts dialog",
+          "Single-display primary monitor overlay with Win32 UIPI Admin-window warning and session-scoped SingleInstanceGuard IPC",
+          "Bounded Pen (1-30px), Highlighter (5-80px), and Eraser (10-100px) sizes with 5,000-entry undo/redo history"
         ],
         "offers": {
           "@type": "Offer",
@@ -139,7 +140,7 @@
         "tool": [
           {
             "@type": "HowToTool",
-            "name": "Pen 11 portable Windows executable (Pen 11.exe)"
+            "name": "Pen 11 portable Windows executable (Pen.11.exe / Pen 11.exe)"
           }
         ],
         "step": [
@@ -147,7 +148,7 @@
             "@type": "HowToStep",
             "position": 1,
             "name": "Download and launch Pen 11",
-            "text": "Download the standalone Windows executable or ZIP archive from GitHub Releases and double-click Pen 11.exe without running an installer."
+            "text": "Download the standalone Windows executable (Pen.11.exe) or ZIP archive (Pen-11-v2.3.0-Windows.zip) from GitHub Releases and double-click to launch without an installer."
           },
           {
             "@type": "HowToStep",
@@ -158,8 +159,8 @@
           {
             "@type": "HowToStep",
             "position": 3,
-            "name": "Toggle visibility or clear annotations",
-            "text": "Press Ctrl+Shift+2 to toggle ink visibility and collapse the toolbar into a floating pill, or Ctrl+Shift+C to clear the screen."
+            "name": "Toggle visibility or Cursor Mode",
+            "text": "Press Ctrl+Shift+1 to hide or show ink and collapse the toolbar into a floating pill, Ctrl+Shift+2 for click-through Cursor Mode while open, or Ctrl+Shift+C to clear the screen."
           }
         ]
       },
@@ -172,15 +173,15 @@
             "name": "Which graphics tablets, styluses, and digital pens are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pen 11 accepts mouse and tablet/stylus input through the PyQt6 input path. Pressure-sensitive input and stylus eraser behavior depend on the device and Windows driver."
+              "text": "Pen 11 accepts mouse and tablet/stylus input through the PyQt6 input path. Optional Tablet Profile Mode (Activate on Draw) in the System Tray and Settings keeps Gaomon, Wacom, and Huion styluses responsive without losing strokes."
             }
           },
           {
             "@type": "Question",
-            "name": "How does multi-monitor support work across different display resolutions?",
+            "name": "How does Pen 11 handle display scaling, screen mirroring, and high-DPI monitors?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pen 11 supports virtual desktop geometry and multi-monitor screen changes. Floating panels use available screen geometry to keep their placement within display boundaries."
+              "text": "Pen 11 targets the primary display geometry for reliable screen mirroring and low memory overhead, dynamically recalculating strokes on resolution or DPI changes. Its floating toolbar automatically adapts across three density tiers (normal, compact, and ultra) using available screen geometry to stay clear of the taskbar."
             }
           },
           {
@@ -188,7 +189,7 @@
             "name": "How do I completely uninstall Pen 11 and remove configuration files?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pen 11 is 100% portable: it does not write to the Windows Registry and does not install hidden background daemons. To uninstall, simply delete Pen 11.exe. If you also wish to clear your saved tool sizes and custom palette configurations, delete the settings folder at %APPDATA%\\Pen11\\."
+              "text": "Pen 11 is 100% portable: it does not write to the Windows Registry and does not install hidden background daemons. To uninstall, simply delete the executable. If you also wish to clear your saved tool sizes, custom shortcuts, and toolbar coordinates, delete the settings folder at %APPDATA%\\Pen11\\."
             }
           },
           {
@@ -196,7 +197,7 @@
             "name": "Can I draw over fullscreen applications, games, and presentation slideshows?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. Pen 11 creates a transparent, hardware-accelerated overlay with Windows non-activating flags (WS_EX_NOACTIVATE / Qt.WindowDoesNotAcceptFocus) so your active PowerPoint slide, PDF reader, browser, or screen share never loses focus while you annotate. For video games, running in Borderless Windowed mode allows Windows desktop overlays to render smoothly on top."
+              "text": "Yes. Pen 11 creates a transparent overlay with Windows non-activating flags (WS_EX_NOACTIVATE / Qt.WindowDoesNotAcceptFocus) so your active PowerPoint slide, PDF reader, browser, or screen share never loses focus while you annotate. For video games, running in Borderless Windowed mode allows overlays on top. If an elevated Administrator window is focused, Pen 11 warns you that Windows UIPI blocks non-elevated overlays from drawing over it."
             }
           },
           {
@@ -204,7 +205,7 @@
             "name": "Will Pen 11 lag during long drawing sessions or complex diagrams?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pen 11 incrementally bakes completed strokes into a high-DPI backing cache and keeps selected objects available for vector transforms. The desktop app bounds drawing paths at 50,000 and undo history at 5,000 entries. Actual performance depends on display size, hardware, and drawing complexity."
+              "text": "Pen 11 bakes completed strokes into a sparse 256x256 HiDPI TileCache, accelerates erasing and lasso hit-testing with a 128x128 spatial hash grid, and uses a HiDPI pixmap Selection drag cache for 1-blit-per-frame multi-stroke moves. It enforces O(1) oldest-stroke eviction at 50,000 strokes and caps undo/redo history at 5,000 entries."
             }
           },
           {
@@ -220,15 +221,15 @@
             "name": "Does Pen 11 require an installer or administrator rights?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "No installation wizard is required. Pen 11 is shipped as a standalone portable Pen 11.exe and compressed ZIP archive. You can download and run it directly from your Downloads folder, Desktop, or USB drive; administrator requirements can depend on the Windows environment."
+              "text": "No installation wizard is required. Pen 11 v2.3.0 ships as a standalone portable Pen.11.exe (22.1 MB, SHA-256: 31DDAC86491105954762619E6931ED29BB8C20E028B0713E0DF39C799FDCCC95) and Pen-11-v2.3.0-Windows.zip (21.9 MB, SHA-256: E4DD2FF7C38B01B58EE6118E65A6D8728276298CF269A1C17BE770268E97C1DA). Because the binary is unsigned, Windows Defender SmartScreen may prompt on first run; verify the SHA-256 checksum on GitHub Releases."
             }
           },
           {
             "@type": "Question",
-            "name": "How does Pen 11 achieve zero idle CPU usage?",
+            "name": "How does Pen 11 keep idle resource use low?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Pen 11 is a native PyQt6 desktop application with an event-driven idle loop and incremental backing cache. Resource use depends on display configuration, hardware, graphics drivers, and drawing complexity."
+              "text": "Pen 11 uses an event-driven native PyQt6 loop, a sparse 256x256 TileCache with 0 MB idle tile allocation before drawing, and a session-scoped Win32 named mutex with QLocalServer WAKEUP IPC (SingleInstanceGuard) so duplicate launches never spawn redundant processes."
             }
           }
         ]
@@ -302,7 +303,7 @@
           <div class="m3-flex-col m3-align-center section-header section-header--hero-gallery">
             <div class="m3-badge-pill mb-4">
               <span class="material-symbols-rounded icon-sm" aria-hidden="true">bolt</span>
-              <span>Native PyQt6 Overlay • Cached Rendering • <span data-gh-version>v2.2.0</span></span>
+              <span>Native PyQt6 Overlay • 256×256 TileCache • <span data-gh-version>v2.3.0</span></span>
             </div>
 
             <h1 id="hero-title" class="m3-display-medium mb-4 text-extrabold">
@@ -310,7 +311,7 @@
             </h1>
 
             <p class="m3-body-large hero-lead">
-              Free open-source <strong>screen annotation tool</strong> for Windows 11 with pressure-sensitive Pen, Highlighter, Eraser, Selection Mode, Precision Shapes, and click-through Cursor mode.
+              Free open-source <strong>screen annotation tool</strong> for Windows 11 with pressure-sensitive Pen, Highlighter, Eraser, zero-flicker OBB Selection Mode, Precision Shapes, Tablet Profile Mode, 15 remappable Win32 hotkeys, and click-through Cursor Mode.
             </p>
 
             <div class="m3-flex-row m3-gap-md flex-wrap-center">
@@ -318,7 +319,7 @@
                 <svg width="18" height="18" viewBox="0 0 88 88" fill="currentColor" aria-hidden="true" class="shrink-0">
                   <path d="M0 0h41.6v41.6H0V0zm46.4 0H88v41.6H46.4V0zM0 46.4h41.6V88H0V46.4zm46.4 0H88V88H46.4V46.4z"/>
                 </svg>
-                <span>Download Pen 11 (<span data-gh-size>24.5 MB</span>)</span>
+                <span>Download Pen 11 (<span data-gh-size>22.1 MB</span>)</span>
                 <span class="material-symbols-rounded icon-lg" aria-hidden="true">expand_more</span>
               </button>
               <a href="#features" class="m3-btn m3-btn-outlined btn-hero-secondary">
@@ -350,15 +351,15 @@
                   <span class="material-symbols-rounded sys-req-icon" aria-hidden="true">memory</span>
                   <div class="sys-req-text">
                     <span class="sys-req-label">Memory (RAM)</span>
-                    <span class="sys-req-val">Portable Windows desktop app <span class="btn-version-tag">(no installer required)</span></span>
+                    <span class="sys-req-val">Portable Windows desktop app <span class="btn-version-tag">(0 MB idle tile RAM)</span></span>
                   </div>
                 </div>
 
                 <div class="sys-req-item">
                   <span class="material-symbols-rounded sys-req-icon" aria-hidden="true">speed</span>
                   <div class="sys-req-text">
-                    <span class="sys-req-label">Graphics (GPU)</span>
-                    <span class="sys-req-val">Windows-compatible Qt graphics stack</span>
+                    <span class="sys-req-label">Graphics &amp; Cursor</span>
+                    <span class="sys-req-val">Hardware WDDM cursor (≤64×64) &amp; Qt stack</span>
                   </div>
                 </div>
 
@@ -366,7 +367,7 @@
                   <span class="material-symbols-rounded sys-req-icon" aria-hidden="true">folder_zip</span>
                   <div class="sys-req-text">
                     <span class="sys-req-label">Disk Storage</span>
-                    <span class="sys-req-val"><span data-gh-size>24.5 MB</span> <span class="btn-version-tag">(EXE / ZIP Available)</span></span>
+                    <span class="sys-req-val"><span data-gh-size>22.1 MB</span> <span class="btn-version-tag">(EXE / ZIP Available)</span></span>
                   </div>
                 </div>
               </div>
@@ -404,7 +405,7 @@
                 </div>
                 <h3 class="bento-card-title">Download &amp; Launch</h3>
                 <p class="bento-card-description mb-4">
-                  Download the portable standalone Windows executable (<span data-gh-size>24.5 MB</span>). Double-click to launch immediately; the app runs locally without a separate installer.
+                  Download the portable standalone Windows executable (<span data-gh-size>22.1 MB</span>). Double-click to launch immediately; a session-scoped Win32 mutex prevents duplicate instances.
                 </p>
               </div>
               <div class="mt-3">
@@ -426,7 +427,7 @@
                 </div>
                 <h3 class="bento-card-title">Draw with Ctrl+1</h3>
                 <p class="bento-card-description mb-4">
-                  Switch seamlessly between the primary <strong>desktop pen tool</strong> (<kbd>Ctrl</kbd>+<kbd>1</kbd>) and translucent <strong>screen highlighter</strong> (<kbd>Ctrl</kbd>+<kbd>2</kbd>). Annotate, sketch, or highlight directly over PowerPoint slides, code editors, or browser tabs while preserving underlying window focus.
+                  Switch seamlessly between the primary <strong>desktop pen tool</strong> (<kbd>Ctrl</kbd>+<kbd>1</kbd>) and translucent <strong>screen highlighter</strong> (<kbd>Ctrl</kbd>+<kbd>2</kbd>). Adjust nib size on the fly with <kbd>Shift</kbd> + <kbd>Wheel</kbd> or <kbd>Ctrl</kbd>+<kbd>]</kbd>/<kbd>[</kbd>, and click the toolbar <strong>i</strong> button anytime for help.
                 </p>
               </div>
               <div class="m3-flex-row m3-gap-xs flex-wrap-mt">
@@ -445,13 +446,14 @@
                   </div>
                   <span class="m3-badge-pill text-bold">STEP 3</span>
                 </div>
-                <h3 class="bento-card-title">Toggle with Ctrl+Shift+2</h3>
+                <h3 class="bento-card-title">Toggle with Ctrl+Shift+1</h3>
                 <p class="bento-card-description mb-4">
-                  Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd> to toggle ink visibility and glide the toolbar into an unobtrusive pill handle. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> to wipe all annotations clean instantly.
+                  Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> to hide or show ink and glide the toolbar into an unobtrusive pill handle, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd> for click-through Cursor Mode while open. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> to wipe clean (undoable via <kbd>Ctrl</kbd>+<kbd>Z</kbd>).
                 </p>
               </div>
               <div class="m3-flex-row m3-gap-xs flex-wrap-mt">
-                <span class="m3-badge-pill m3-badge-pill--sm"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd> Toggle Pill</span>
+                <span class="m3-badge-pill m3-badge-pill--sm"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> Hide / Show</span>
+                <span class="m3-badge-pill m3-badge-pill--sm"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd> Cursor</span>
                 <span class="m3-badge-pill m3-badge-pill--sm"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> Clear</span>
               </div>
             </article>
@@ -486,7 +488,7 @@
                 <div class="m3-badge-pill gallery-badge">12-Color Palette</div>
                 <h3 class="m3-title-medium">Palette &amp; Precision Sizer</h3>
                 <p class="m3-body-medium">
-                  12 high-contrast curated swatches with bounded tool sizes, one-pixel keyboard adjustment, temporary size feedback, and session-only palette docking.
+                  12 high-contrast curated swatches with bounded tool sizes, tool-aware step sizing (+1px Pen/Shape, +5px Highlighter, +10px Eraser; hold to repeat or <code>Shift + Mouse Wheel</code>), temporary size feedback, and session-only palette docking.
                 </p>
               </div>
             </article>
@@ -514,7 +516,7 @@
                 <div class="m3-badge-pill gallery-badge">State Machine Flyout</div>
                 <h3 class="m3-title-medium">Monkey Mode &amp; Minimal Pill</h3>
                 <p class="m3-body-medium">
-                  Toggle Active Ink and click-through Cursor mode with <code>Ctrl+Shift+1</code>, or independently hide the canvas with <code>Ctrl+Shift+2</code>.
+                  Independently hide or show the canvas and collapse into a minimal pill with <code>Ctrl+Shift+1</code>, or toggle click-through Cursor Mode while open with <code>Ctrl+Shift+2</code>.
                 </p>
               </div>
             </article>
@@ -540,22 +542,22 @@
 
           <div class="bento-grid">
 
-            <!-- Bento Item 1: Animated Toolbar Interactions -->
+            <!-- Bento Item 1: Animated Toolbar, 3-Tier Scaling & In-App Help -->
             <article class="bento-card bento-col-8">
               <div class="bento-card-header">
                 <div class="bento-card-icon">
                   <span class="material-symbols-rounded" aria-hidden="true">animation</span>
                 </div>
-                <span class="m3-badge-pill">Animated UI</span>
+                <span class="m3-badge-pill">Adaptive UI</span>
               </div>
-              <h3 class="bento-card-title">Animated Toolbar Interactions</h3>
+              <h3 class="bento-card-title">Animated Toolbar, 3-Tier Scaling &amp; Help Panel</h3>
               <p class="bento-card-description">
-                Qt property animations drive toolbar collapse/expand transitions and non-blocking opacity fades without changing the drawing model.
+                Qt property animations drive 240 ms toolbar collapse/expand and non-blocking opacity fades, while 3-tier viewport density scaling (<code>normal</code>, <code>compact</code>, <code>ultra</code>) keeps controls crisp on high-DPI and small screens. The streamlined bar replaces the Undo button with <code>Ctrl+Z</code> and adds an <code>i</code> Help overlay (<code>FloatingHelpWindow</code>).
               </p>
               <div class="benchmark-card-note">
                 <div class="m3-flex-row m3-justify-between m3-align-center mb-2">
-                  <span class="m3-label-medium">Frame Dispatch &amp; Jitter</span>
-                  <span class="m3-label-small text-success">Qt property animation</span>
+                  <span class="m3-label-medium">Density Tiers &amp; Smooth Motion</span>
+                  <span class="m3-label-small text-success">normal / compact / ultra • 240 ms</span>
                 </div>
                 <div class="benchmark-track">
                   <div class="benchmark-fill"></div>
@@ -563,7 +565,7 @@
               </div>
             </article>
 
-            <!-- Bento Item 2: Modular Floating Panels & Drag Sync -->
+            <!-- Bento Item 2: Modular Floating Panels & Z-Order -->
             <article class="bento-card bento-col-4">
               <div class="bento-card-header">
                 <div class="bento-card-icon">
@@ -573,11 +575,11 @@
               </div>
               <h3 class="bento-card-title">Independent Floating Panels</h3>
               <p class="bento-card-description">
-                Color Palette, Shapes Menu, and Cursor Toolbars function as modular floating panels. Toolbar and Shapes positions persist, while the Color Palette docks beside the toolbar on each reopen.
+                Toolbar coordinates persist across sessions; Shapes &amp; Color Palette placements are session-only. All floating panels bind via Win32 <code>GWLP_HWNDPARENT</code> and clamp to the primary display's available work area.
               </p>
             </article>
 
-            <!-- Bento Item 3: Zero-Latency Native Hover & Cursor Engine -->
+            <!-- Bento Item 3: Hardware Cursor, Tablet Profile & UIPI Safety -->
             <article class="bento-card bento-col-4">
               <div class="bento-card-header">
                 <div class="bento-card-icon">
@@ -585,13 +587,13 @@
                 </div>
                 <span class="m3-badge-pill">Zero Focus Steal</span>
               </div>
-              <h3 class="bento-card-title">Zero-Latency Hover Engine</h3>
+              <h3 class="bento-card-title">WDDM Cursor &amp; Tablet Profile</h3>
               <p class="bento-card-description">
-                High-DPI tool cursors and button tooltips respond through the Qt event system without stealing OS window focus from Word, web browsers, or presentation slide decks.
+                Hardware WDDM non-trailing cursors (<code>≤64×64</code> px) avoid cursor ghosting without stealing OS focus, while optional <code>Tablet Profile Mode (Activate on Draw)</code> supports Gaomon/Wacom/Huion styluses and Win32 UIPI checks warn over elevated Admin apps.
               </p>
             </article>
 
-            <!-- Bento Item 4: Smart Vector Objects & OBB Rotation -->
+            <!-- Bento Item 4: Zero-Flicker OBB Selection & Drag Cache -->
             <article class="bento-card bento-col-4">
               <div class="bento-card-header">
                 <div class="bento-card-icon">
@@ -599,42 +601,43 @@
                 </div>
                 <span class="m3-badge-pill">OBB Matrix</span>
               </div>
-              <h3 class="bento-card-title">Smart Vector Objects &amp; OBB</h3>
+              <h3 class="bento-card-title">Zero-Flicker OBB &amp; Drag Cache</h3>
               <p class="bento-card-description">
-                Pure vector strokes track their Oriented Bounding Box geometry during centroid rotation, scaling, and dragging with live vector transforms and pure freehand inking.
+                Pure vector strokes support Oriented Bounding Box (OBB) rotation, scaling, recoloring, and <code>Alt+Resize</code> width scaling, backed by a HiDPI pixmap Selection drag cache (<code>1 blit/frame</code>) and <code>GWLP_HWNDPARENT</code> ordering.
               </p>
             </article>
 
-            <!-- Bento Item 5: Persistent State & Single-Instance Guard -->
+            <!-- Bento Item 5: Remappable Hotkeys, Safe Mode & Session IPC -->
             <article class="bento-card bento-col-4">
               <div class="bento-card-header">
                 <div class="bento-card-icon">
                   <span class="material-symbols-rounded" aria-hidden="true">save</span>
                 </div>
-                <span class="m3-badge-pill">IPC &amp; Storage</span>
+                <span class="m3-badge-pill">IPC &amp; Hotkeys</span>
               </div>
-              <h3 class="bento-card-title">Persistent State &amp; IPC Guard</h3>
+              <h3 class="bento-card-title">15 Remappable Hotkeys &amp; IPC</h3>
               <p class="bento-card-description">
-                Settings persist tool sizes, colors, shapes, and toolbar placement. The color palette docks beside the toolbar on each reopen, while local IPC socket locks ensure a single instance.
+                <code>SettingsManager</code> atomically saves settings while <code>Tray → Settings &amp; Shortcuts...</code> customizes 15 Win32 hotkeys, Safe Mode, and per-app exclusions. Session-scoped Win32 mutex IPC (<code>SingleInstanceGuard</code>) prevents duplicate instances.
               </p>
             </article>
 
-            <!-- Bento Item 6: Bounded Drawing and Undo History -->
+            <!-- Bento Item 6: Sparse 256x256 TileCache, Spatial Hash & Bounded History -->
             <article class="bento-card bento-col-12">
               <div class="m3-flex-row m3-justify-between m3-align-center flex-wrap m3-gap-md">
                 <div class="benchmarks-cta-note">
                   <div class="m3-flex-row m3-gap-sm m3-align-center mb-2">
                     <span class="material-symbols-rounded text-primary" aria-hidden="true">shield</span>
-                    <h3 class="bento-card-title m-0">Bounded Drawing and Undo History</h3>
+                    <h3 class="bento-card-title m-0">Sparse 256×256 TileCache, Spatial Hash &amp; Bounded History</h3>
                   </div>
                   <p class="bento-card-description m-0">
-                    Pen 11 uses incremental cached rendering, limits drawing paths to 50,000, and keeps up to 5,000 undo history entries. Actual performance varies with hardware and drawing complexity.
+                    <code>TileCache</code> bakes ink into sparse 256×256 HiDPI tiles (0 MB idle allocation), a 128×128 spatial hash grid accelerates erasing and lasso hit-tests, and O(1) oldest-stroke eviction enforces the 50,000-stroke cap with 5,000 undo/redo steps.
                   </p>
                 </div>
                 <div class="m3-flex-row m3-gap-sm flex-wrap">
-                  <span class="m3-badge-pill m3-badge-pill--hero">50,000 Path Limit</span>
+                  <span class="m3-badge-pill m3-badge-pill--hero">256×256 TileCache</span>
+                  <span class="m3-badge-pill m3-badge-pill--hero">128×128 Spatial Hash</span>
+                  <span class="m3-badge-pill m3-badge-pill--hero">50,000 O(1) Cap</span>
                   <span class="m3-badge-pill m3-badge-pill--hero">5,000 History Entries</span>
-                  <span class="m3-badge-pill m3-badge-pill--hero">Bounded History</span>
                 </div>
               </div>
             </article>
@@ -672,7 +675,7 @@
                 </div>
                 <h3 class="bento-card-title">Educators &amp; Teachers</h3>
                 <p class="bento-card-description mb-5">
-                  Annotate PowerPoint slides, digital textbooks, PDFs, and virtual classroom calls in real-time. Switch to Whiteboard / Blackboard mode (<kbd>Ctrl</kbd>+<kbd>B</kbd>) for step-by-step math derivations, cursive handwriting, and diagram sketches with full stylus pressure sensitivity.
+                  Annotate PowerPoint slides, digital textbooks, PDFs, and virtual classroom calls in real-time. Switch to Whiteboard / Blackboard mode (<kbd>Ctrl</kbd>+<kbd>B</kbd>) for step-by-step math derivations, cursive handwriting, and diagram sketches with optional <strong>Tablet Profile Mode</strong> and the in-app <strong>i</strong> Help panel.
                 </p>
               </div>
               <ul class="workflow-list">
@@ -682,11 +685,11 @@
                 </li>
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Wacom &amp; Huion stylus pressure tapering</span>
+                  <span>Tablet Profile Mode for Gaomon, Wacom &amp; Huion</span>
                 </li>
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Flicker-free tooltips with zero focus-stealing</span>
+                  <span>In-app Shortcut Help (<strong>i</strong> button) &amp; zero focus-stealing</span>
                 </li>
               </ul>
             </article>
@@ -702,21 +705,21 @@
                 </div>
                 <h3 class="bento-card-title">Developers &amp; Designers</h3>
                 <p class="bento-card-description mb-5">
-                  Highlight code during pull request reviews, sketch architecture and data-flow diagrams during live pair programming, and circle bugs directly over running software without losing IDE focus. Group, rotate, and scale strokes with pure vector Oriented Bounding Box (OBB) selection.
+                  Highlight code during pull request reviews, sketch architecture diagrams, and circle bugs directly over running software. Toggle Safe Mode or per-app hotkey exclusions (such as <code>code.exe</code>) so IDE shortcuts never collide, and manipulate ink with zero-flicker OBB selection.
                 </p>
               </div>
               <ul class="workflow-list">
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Oriented Bounding Box (OBB) vector lasso</span>
+                  <span>Zero-flicker OBB lasso &amp; HiDPI drag cache</span>
                 </li>
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Dedicated Precision Shapes toolbox</span>
+                  <span>Safe Mode &amp; per-app hotkey exclusions</span>
                 </li>
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Zero focus-stealing over VS Code &amp; Terminals</span>
+                  <span>Zero focus-stealing &amp; UIPI Admin detection</span>
                 </li>
               </ul>
             </article>
@@ -732,21 +735,21 @@
                 </div>
                 <h3 class="bento-card-title">Business Presenters &amp; Streamers</h3>
                 <p class="bento-card-description mb-5">
-                  Guide audience focus during webinars and software demos using high-contrast translucent highlighters, precision arrows, and callouts. Collapse the toolbar to an unobtrusive pill (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd>) when recording clean screencasts or sharing screens on Zoom, Teams, and OBS.
+                  Guide audience focus during webinars and software demos using high-contrast translucent highlighters, precision arrows, and callouts. Collapse the toolbar to a minimal pill (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>) or enter Cursor Mode (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd>) on mirrored displays, Zoom, Teams, and OBS.
                 </p>
               </div>
               <ul class="workflow-list">
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Animated toolbar collapse (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>2</kbd>)</span>
+                  <span>Animated toolbar collapse (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>)</span>
                 </li>
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Multi-monitor taskbar-safe auto-flipping</span>
+                  <span>3-tier compact scaling &amp; taskbar-safe flip</span>
                 </li>
                 <li class="m3-flex-row m3-gap-xs m3-align-center workflow-list-item">
                   <span class="material-symbols-rounded icon-check" aria-hidden="true">check_circle</span>
-                  <span>Non-activating overlay for screen sharing</span>
+                  <span>Primary-display mirroring &amp; click-through Cursor</span>
                 </li>
               </ul>
             </article>
@@ -766,34 +769,34 @@
               Predictable Desktop Behavior
             </h2>
             <p class="m3-body-large">
-              These are implementation details, not hardware benchmark guarantees. Actual resource use varies by system and drawing complexity.
+              These are verified v2.3.0 implementation limits and architecture details, not hardware benchmark guarantees.
             </p>
           </div>
 
           <div class="bento-grid">
 
             <div class="bento-card bento-col-3">
-              <span class="m3-title-small">RESOURCE USE</span>
-              <div class="m3-display-small benchmark-stat">Variable</div>
-              <p class="m3-body-small">Depends on display configuration, hardware, and drawing complexity</p>
+              <span class="m3-title-small">TILE &amp; SPATIAL GRID</span>
+              <div class="m3-display-small benchmark-stat">256×256</div>
+              <p class="m3-body-small">Sparse HiDPI TileCache paired with a 128×128 spatial hash grid</p>
             </div>
 
             <div class="bento-card bento-col-3">
-              <span class="m3-title-small">IDLE BEHAVIOR</span>
-              <div class="m3-display-small benchmark-stat--green">Event-driven</div>
-              <p class="m3-body-small">The native Qt event loop waits when no work is pending</p>
+              <span class="m3-title-small">IDLE MEMORY</span>
+              <div class="m3-display-small benchmark-stat--green">0 MB Tiles</div>
+              <p class="m3-body-small">Event-driven Qt loop allocates zero tile pixmaps until ink is drawn</p>
             </div>
 
             <div class="bento-card bento-col-3">
-              <span class="m3-title-small">DRAWING CACHE</span>
-              <div class="m3-display-small benchmark-stat">Incremental</div>
-              <p class="m3-body-small">Completed strokes are baked while active selections remain transformable</p>
+              <span class="m3-title-small">SAFETY BOUNDS</span>
+              <div class="m3-display-small benchmark-stat">50K / 5K</div>
+              <p class="m3-body-small">O(1) oldest-stroke eviction at 50,000 strokes; 5,000 undo/redo entries</p>
             </div>
 
             <div class="bento-card bento-col-3">
               <span class="m3-title-small">BINARY SIZE</span>
-              <div class="m3-display-small benchmark-stat" data-gh-size>24.5 MB</div>
-              <p class="m3-body-small">Current release executable size is loaded from GitHub</p>
+              <div class="m3-display-small benchmark-stat" data-gh-size>22.1 MB</div>
+              <p class="m3-body-small">Portable Pen.11.exe (21.9 MB ZIP) loaded live from GitHub</p>
             </div>
 
           </div>
@@ -804,7 +807,7 @@
               <svg width="18" height="18" viewBox="0 0 88 88" fill="currentColor" aria-hidden="true" class="shrink-0">
                 <path d="M0 0h41.6v41.6H0V0zm46.4 0H88v41.6H46.4V0zM0 46.4h41.6V88H0V46.4zm46.4 0H88V88H46.4V46.4z"/>
               </svg>
-              <span>Download Pen 11 Free (<span data-gh-size>24.5 MB</span>)</span>
+              <span>Download Pen 11 Free (<span data-gh-size>22.1 MB</span>)</span>
               <span class="material-symbols-rounded icon-lg" aria-hidden="true">expand_more</span>
             </button>
             <span class="m3-label-small download-meta-note">
@@ -865,25 +868,25 @@
                 </tr>
                 <tr>
                   <td><strong>UI &amp; Design System</strong></td>
-                  <td class="compare-cell-highlight">Modern Windows 11 Fluent / M3 Pill UI with animated toolbar transitions</td>
+                  <td class="compare-cell-highlight">Windows 11 floating pill UI, 3-tier responsive density scaling, and in-app Shortcut Help (<code>i</code>)</td>
                   <td>Outdated legacy Win32 UI, rigid window frame</td>
                   <td>Barebones WinForms / GDI+ UI</td>
                 </tr>
                 <tr>
                   <td><strong>Pen Tablet &amp; Stylus</strong></td>
-                  <td class="compare-cell-highlight">Mouse and tablet/stylus input through the PyQt6 input path</td>
+                  <td class="compare-cell-highlight">PyQt6 stylus pressure + optional Tablet Profile Mode (Activate on Draw) for Gaomon/Wacom/Huion</td>
                   <td>Stylus pressure locked behind paid Pro</td>
                   <td>Basic Wintab/stylus support, no auto-eraser flip</td>
                 </tr>
                 <tr>
                   <td><strong>Rendering Architecture</strong></td>
-                  <td class="compare-cell-highlight">Incremental backing cache with bounded drawing-path and undo-history limits</td>
+                  <td class="compare-cell-highlight">Sparse 256×256 HiDPI <code>TileCache</code>, 128×128 spatial hash, and O(1) eviction at 50,000 strokes</td>
                   <td><span class="text-mono">O(N)</span> redraw loop; stutters under heavy drawing</td>
                   <td>GDI+ CPU redraw loop; noticeable lag on dense drawings</td>
                 </tr>
                 <tr>
                   <td><strong>Vector Selection &amp; Lasso</strong></td>
-                  <td class="compare-cell-highlight">Oriented Bounding Box (OBB): drag, rotate, scale, and delete</td>
+                  <td class="compare-cell-highlight">Zero-flicker OBB selection (drag, rotate, scale, recolor, delete) with HiDPI pixmap drag cache</td>
                   <td>None in Free version (basic moves in Pro)</td>
                   <td>None (bitmap-style clear/undo only)</td>
                 </tr>
@@ -894,20 +897,20 @@
                   <td>Rudimentary shapes, no gesture detection</td>
                 </tr>
                 <tr>
-                  <td><strong>Edge &amp; Taskbar Safety</strong></td>
-                  <td class="compare-cell-highlight">Smart screen-edge detection (<code class="m3-kbd">_smart_position</code>) with auto-flip</td>
+                  <td><strong>Hotkeys &amp; Taskbar Safety</strong></td>
+                  <td class="compare-cell-highlight">15 remappable Win32 hotkeys, Safe Mode, per-app exclusions, <code class="m3-kbd">_smart_position</code> auto-flip &amp; UIPI checks</td>
                   <td>Basic dock snapping; frequently occluded by taskbar</td>
                   <td>Fixed positioning; can overflow display edges</td>
                 </tr>
                 <tr>
                   <td><strong>Memory &amp; Idle CPU</strong></td>
-                  <td class="compare-cell-highlight">Native PyQt6 overlay with cached rendering</td>
+                  <td class="compare-cell-highlight">Event-driven PyQt6 overlay with 0 MB idle tile allocation &amp; hardware WDDM cursors</td>
                   <td>Resource use varies by system and workload</td>
                   <td>~40–60 MB RAM, software rasterized</td>
                 </tr>
                 <tr>
                   <td><strong>Installation &amp; Portability</strong></td>
-                  <td class="compare-cell-highlight">100% Portable single <code class="m3-kbd">.exe</code> (Zero registry clutter)</td>
+                  <td class="compare-cell-highlight">100% Portable single <code class="m3-kbd">.exe</code> (Zero registry clutter) + session-scoped IPC</td>
                   <td>Windows installer (<code class="m3-kbd">.msi</code>/<code class="m3-kbd">.exe</code>) required</td>
                   <td>Portable zip</td>
                 </tr>
@@ -928,7 +931,7 @@
               Global Hotkey Matrix
             </h2>
             <p class="m3-body-large">
-              Native Win32 system-wide shortcuts with zero input lag, no low-level hook delays, and intelligent scoping that yields shortcuts back to your IDE and desktop apps when in Cursor mode.
+              15 remappable native Win32 <code>RegisterHotKey</code> shortcuts via <strong>Tray → Settings &amp; Shortcuts...</strong>, featuring Safe Mode (yields <code>Ctrl+1/2/3</code> &amp; <code>Ctrl+Q</code> in Cursor Mode), per-app exclusions, and an in-app <strong>i</strong> Help panel (<code>FloatingHelpWindow</code>).
             </p>
           </div>
 
@@ -938,7 +941,7 @@
             <div class="hotkey-search-wrap">
               <span class="material-symbols-rounded hotkey-search-icon" aria-hidden="true">search</span>
               <input id="hotkey-search-input" type="text" class="hotkey-search-input"
-                placeholder="Search shortcuts (e.g., Pen, Undo, Ctrl+1)..."
+                placeholder="Search shortcuts (e.g., Pen, Redo, Wheel, Ctrl+1)..."
                 aria-label="Search keyboard shortcuts">
             </div>
 
@@ -966,77 +969,97 @@
                 <tr>
                   <td class="shortcut-action">Select Pen Tool</td>
                   <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>1</kbd></div></td>
-                  <td class="shortcut-desc">Activates smooth, pressure-sensitive vector pen nib for writing and sketching.</td>
+                  <td class="shortcut-desc">Activates the smooth, pressure-sensitive vector pen nib. Remappable; global by default or scoped in Safe Mode via Tray → Settings &amp; Shortcuts.</td>
                 </tr>
                 <tr>
                   <td class="shortcut-action">Select Highlighter Tool</td>
                   <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>2</kbd></div></td>
-                  <td class="shortcut-desc">Switches to semi-transparent chisel marker with multiply blend mode.</td>
+                  <td class="shortcut-desc">Switches to the translucent marker nib. Remappable; global by default or scoped in Safe Mode and per-app exclusions.</td>
                 </tr>
                 <tr>
                   <td class="shortcut-action">Select Eraser Tool</td>
                   <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>3</kbd></div></td>
-                  <td class="shortcut-desc">Erases strokes point-by-point or smart objects by proximity.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Selection Mode</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd></div></td>
-                  <td class="shortcut-desc">Activates lasso selection and vector move, rotate, scale, recolor, and delete controls.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Toggle Cursor Mode</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd></div></td>
-                  <td class="shortcut-desc">Enables click-through Cursor mode while preserving visible drawings.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Toggle Canvas Visibility</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>2</kbd></div></td>
-                  <td class="shortcut-desc">Collapses or expands the toolbar and hides or shows ink without clearing.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Undo Last Action</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Z</kbd></div></td>
-                  <td class="shortcut-desc">Steps backward through the bounded undo history.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Clear Screen</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></div></td>
-                  <td class="shortcut-desc">Instantly wipes all drawings and strokes from the screen.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Toggle Color Palette</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>P</kbd></div></td>
-                  <td class="shortcut-desc">Opens or closes the floating 12-color curated swatch toolbox.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Toggle Background Mode</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>B</kbd></div></td>
-                  <td class="shortcut-desc">Cycles between Transparent Desktop, Whiteboard, and Blackboard.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Increase Nib Size</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>]</kbd></div></td>
-                  <td class="shortcut-desc">Increments active stroke nib thickness by +2px.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Decrease Nib Size</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>[</kbd></div></td>
-                  <td class="shortcut-desc">Decrements active stroke nib thickness by -2px.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Exit Pen 11</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Q</kbd></div></td>
-                  <td class="shortcut-desc">Instantly closes and exits the Pen 11 application.</td>
-                </tr>
-                <tr>
-                  <td class="shortcut-action">Delete Selected Objects</td>
-                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Delete</kbd> / <kbd>Backspace</kbd></div></td>
-                  <td class="shortcut-desc">Removes all currently highlighted lasso selections from the screen.</td>
+                  <td class="shortcut-desc">Erases strokes and shapes via 128×128 spatial hash hit-testing. Remappable; yields to active apps in Safe Mode.</td>
                 </tr>
                 <tr>
                   <td class="shortcut-action">Constrain Shapes &amp; Angles</td>
                   <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Shift</kbd> + <kbd>Drag</kbd></div></td>
-                  <td class="shortcut-desc">Snaps line/arrow angles to 45°, rectangle/ellipse to 1:1, and triangle to 90° right angle.</td>
+                  <td class="shortcut-desc">Snaps Line/Arrow angles to 45°, Rectangle/Circle to 1:1 aspect ratio, and Triangle to a 90° right angle.</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Selection Mode</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd></div></td>
+                  <td class="shortcut-desc">Always global (remappable). Activates lasso selection with zero-flicker Oriented Bounding Box (OBB) move, rotate, scale, recolor, and delete controls.</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Scale Stroke Width on Resize</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Alt</kbd> + <kbd>Resize</kbd></div></td>
+                  <td class="shortcut-desc">Temporarily toggles proportional stroke-width scaling while resizing a selection (persistent toggle in Tray &amp; Settings).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Delete Selected Objects</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Delete</kbd> / <kbd>Backspace</kbd></div></td>
+                  <td class="shortcut-desc">Removes all currently selected strokes and shapes in Selection Mode.</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Cancel Selection / Clear Selection</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Esc</kbd></div></td>
+                  <td class="shortcut-desc">Cancels an active lasso or transform (drag, rotate, scale) and clears selected strokes in Selection Mode.</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Hide / Show Canvas</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>1</kbd></div></td>
+                  <td class="shortcut-desc">Always global (remappable). Collapses the toolbar into a floating pill and hides or shows ink without clearing it.</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Toggle Cursor Mode</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>2</kbd></div></td>
+                  <td class="shortcut-desc">Toggles click-through Cursor Mode so you can interact with underlying apps. Disabled while the canvas is hidden.</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Undo Last Action</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Z</kbd></div></td>
+                  <td class="shortcut-desc">Steps backward in the 5,000-entry undo history (scoped while drawing; toolbar Undo button removed in favor of Ctrl+Z).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Redo Action</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Y</kbd> / <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd></div></td>
+                  <td class="shortcut-desc">Steps forward through undone strokes, clears, recolors, and transforms (scoped while drawing; both bindings remappable).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Clear Screen</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd></div></td>
+                  <td class="shortcut-desc">Clears all strokes from the screen (undoable via Ctrl+Z, up to 10 clear snapshots stored; scoped while drawing).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Toggle Color Palette</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>P</kbd></div></td>
+                  <td class="shortcut-desc">Opens or closes the floating 12-color curated swatch panel (scoped while drawing).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Cycle Background Mode</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>B</kbd></div></td>
+                  <td class="shortcut-desc">Cycles smoothly between Transparent Desktop, Whiteboard, and Blackboard modes (scoped while drawing).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Increase Nib Size</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>]</kbd></div></td>
+                  <td class="shortcut-desc">+1px Pen/Shape • +5px Highlighter • +10px Eraser (hold to repeat; scoped while drawing).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Decrease Nib Size</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>[</kbd></div></td>
+                  <td class="shortcut-desc">-1px Pen/Shape • -5px Highlighter • -10px Eraser (hold to repeat; scoped while drawing).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Resize Active Nib Continuously</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Shift</kbd> + <kbd>Mouse Wheel</kbd></div></td>
+                  <td class="shortcut-desc">Scrolls active nib thickness continuously while drawing (+1px Pen/Shape • +5px Highlighter • +10px Eraser).</td>
+                </tr>
+                <tr>
+                  <td class="shortcut-action">Exit Pen 11</td>
+                  <td class="shortcut-keys"><div class="m3-kbd-group"><kbd>Ctrl</kbd> + <kbd>Q</kbd></div></td>
+                  <td class="shortcut-desc">Flushes settings, unregisters Win32 hotkeys, and exits Pen 11 (global by default; yields to active apps in Safe Mode).</td>
                 </tr>
               </tbody>
             </table>
@@ -1093,42 +1116,42 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
                   <span class="material-symbols-rounded text-primary" aria-hidden="true">description</span>
                   <div>
                     <strong class="dev-feature-title">main.py</strong>
-                    <p class="m3-body-small dev-feature-sub">Frameless PyQt6 overlay, animated toolbar, and event dispatcher.</p>
-                  </div>
-                </li>
-                <li class="m3-flex-row m3-gap-sm m3-align-center">
-                  <span class="material-symbols-rounded text-primary" aria-hidden="true">crop_rotate</span>
-                  <div>
-                    <strong class="dev-feature-title">OBB Vector Engine</strong>
-                    <p class="m3-body-small dev-feature-sub">Oriented Bounding Box geometry, rotation matrix &amp; handle physics.</p>
-                  </div>
-                </li>
-                <li class="m3-flex-row m3-gap-sm m3-align-center">
-                  <span class="material-symbols-rounded text-primary" aria-hidden="true">dashboard_customize</span>
-                  <div>
-                    <strong class="dev-feature-title">CustomHoverMenu</strong>
-                    <p class="m3-body-small dev-feature-sub">Modular floating panels with non-blocking InOutSine opacity fades.</p>
-                  </div>
-                </li>
-                <li class="m3-flex-row m3-gap-sm m3-align-center">
-                  <span class="material-symbols-rounded text-primary" aria-hidden="true">lock</span>
-                  <div>
-                    <strong class="dev-feature-title">SingleInstanceManager</strong>
-                    <p class="m3-body-small dev-feature-sub">Local IPC socket mutex guard preventing duplicate instances.</p>
-                  </div>
-                </li>
-                <li class="m3-flex-row m3-gap-sm m3-align-center">
-                  <span class="material-symbols-rounded text-primary" aria-hidden="true">save</span>
-                  <div>
-                    <strong class="dev-feature-title">StorageManager</strong>
-                    <p class="m3-body-small dev-feature-sub">Atomic JSON persistence for tool sizes, swatches &amp; coordinates.</p>
+                    <p class="m3-body-small dev-feature-sub">Single-display PyQt6 overlay, 3-tier adaptive toolbar, hardware WDDM cursor &amp; UIPI checks.</p>
                   </div>
                 </li>
                 <li class="m3-flex-row m3-gap-sm m3-align-center">
                   <span class="material-symbols-rounded text-primary" aria-hidden="true">history</span>
                   <div>
-                    <strong class="dev-feature-title">HistoryManager</strong>
-                    <p class="m3-body-small dev-feature-sub">Incremental cache with 50,000-path and 5,000-entry safety limits.</p>
+                    <strong class="dev-feature-title">TileCache &amp; Spatial Grid</strong>
+                    <p class="m3-body-small dev-feature-sub">Sparse 256×256 HiDPI tile cache, 128×128 spatial hash, 50K O(1) eviction &amp; 5K undo/redo.</p>
+                  </div>
+                </li>
+                <li class="m3-flex-row m3-gap-sm m3-align-center">
+                  <span class="material-symbols-rounded text-primary" aria-hidden="true">crop_rotate</span>
+                  <div>
+                    <strong class="dev-feature-title">OBB Drag Cache &amp; GWLP_HWNDPARENT</strong>
+                    <p class="m3-body-small dev-feature-sub">HiDPI pixmap Selection drag cache and Win32 owner Z-order binding for zero-flicker panels.</p>
+                  </div>
+                </li>
+                <li class="m3-flex-row m3-gap-sm m3-align-center">
+                  <span class="material-symbols-rounded text-primary" aria-hidden="true">keyboard</span>
+                  <div>
+                    <strong class="dev-feature-title">Win32HotKeyManager &amp; SettingsAndShortcutsDialog</strong>
+                    <p class="m3-body-small dev-feature-sub">15 remappable Win32 hotkeys, Safe Mode, per-app exclusions &amp; <code>FloatingHelpWindow</code>.</p>
+                  </div>
+                </li>
+                <li class="m3-flex-row m3-gap-sm m3-align-center">
+                  <span class="material-symbols-rounded text-primary" aria-hidden="true">lock</span>
+                  <div>
+                    <strong class="dev-feature-title">process_manager.py (SingleInstanceGuard)</strong>
+                    <p class="m3-body-small dev-feature-sub">Session-scoped Win32 named mutex and <code>QLocalServer</code> WAKEUP IPC guard.</p>
+                  </div>
+                </li>
+                <li class="m3-flex-row m3-gap-sm m3-align-center">
+                  <span class="material-symbols-rounded text-primary" aria-hidden="true">save</span>
+                  <div>
+                    <strong class="dev-feature-title">storage.py (SettingsManager)</strong>
+                    <p class="m3-body-small dev-feature-sub">Atomic JSON persistence for nib sizes, colors, shapes, Tablet Profile Mode &amp; toolbar coordinates.</p>
                   </div>
                 </li>
               </ul>
@@ -1186,17 +1209,17 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
                 <span class="material-symbols-rounded faq-chevron" aria-hidden="true">expand_more</span>
               </summary>
               <p class="m3-body-medium faq-answer">
-                Pen 11 accepts mouse and tablet/stylus input through the PyQt6 input path. Pressure-sensitive input and stylus eraser behavior depend on the device and Windows driver.
+                Pen 11 accepts mouse and tablet/stylus input through the PyQt6 input path. Optional <strong>Tablet Profile Mode (Activate on Draw)</strong> in the System Tray and Settings keeps Gaomon, Wacom, and Huion styluses responsive without losing strokes.
               </p>
             </details>
 
             <details class="m3-card faq-item">
               <summary>
-                <span>How does multi-monitor support work across different display resolutions?</span>
+                <span>How does Pen 11 handle display scaling, screen mirroring, and high-DPI monitors?</span>
                 <span class="material-symbols-rounded faq-chevron" aria-hidden="true">expand_more</span>
               </summary>
               <p class="m3-body-medium faq-answer">
-                Pen 11 supports virtual desktop geometry and multi-monitor screen changes. Floating panels use available screen geometry to keep their placement within display boundaries.
+                Pen 11 targets the primary display geometry for reliable screen mirroring and low memory overhead, dynamically recalculating strokes on resolution or DPI changes. Its floating toolbar automatically adapts across three density tiers (<code class="m3-kbd">normal</code>, <code class="m3-kbd">compact</code>, and <code class="m3-kbd">ultra</code>) using available screen geometry to stay clear of the taskbar.
               </p>
             </details>
 
@@ -1206,7 +1229,7 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
                 <span class="material-symbols-rounded faq-chevron" aria-hidden="true">expand_more</span>
               </summary>
               <p class="m3-body-medium faq-answer">
-                Pen 11 is 100% portable: it does <strong>not</strong> write to the Windows Registry and does <strong>not</strong> install hidden background daemons. To uninstall, simply delete <code class="m3-kbd">Pen 11.exe</code>. If you also wish to clear your saved tool sizes and custom palette configurations, delete the settings folder at <code class="m3-kbd">%APPDATA%\Pen11\</code>.
+                Pen 11 is 100% portable: it does <strong>not</strong> write to the Windows Registry and does <strong>not</strong> install hidden background daemons. To uninstall, simply delete the executable. If you also wish to clear your saved tool sizes, custom shortcuts, and toolbar coordinates, delete the settings folder at <code class="m3-kbd">%APPDATA%\Pen11\</code>.
               </p>
             </details>
 
@@ -1216,7 +1239,7 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
                 <span class="material-symbols-rounded faq-chevron" aria-hidden="true">expand_more</span>
               </summary>
               <p class="m3-body-medium faq-answer">
-                <strong>Yes.</strong> Pen 11 creates a transparent, hardware-accelerated overlay with Windows non-activating flags (<code class="m3-kbd">WS_EX_NOACTIVATE</code> / <code class="m3-kbd">Qt.WindowDoesNotAcceptFocus</code>) so your active PowerPoint slide, PDF reader, browser, or screen share never loses focus while you annotate. For video games, running in <strong>Borderless Windowed</strong> mode allows Windows desktop overlays to render smoothly on top.
+                <strong>Yes.</strong> Pen 11 creates a transparent overlay with Windows non-activating flags (<code class="m3-kbd">WS_EX_NOACTIVATE</code> / <code class="m3-kbd">Qt.WindowDoesNotAcceptFocus</code>) so your active PowerPoint slide, PDF reader, browser, or screen share never loses focus while you annotate. For video games, <strong>Borderless Windowed</strong> mode allows overlays on top. If an elevated Administrator window is focused, Pen 11 alerts you that Windows UIPI blocks non-elevated overlays from drawing over it.
               </p>
             </details>
 
@@ -1226,7 +1249,7 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
                 <span class="material-symbols-rounded faq-chevron" aria-hidden="true">expand_more</span>
               </summary>
               <p class="m3-body-medium faq-answer">
-                Pen 11 incrementally bakes completed strokes into a high-DPI backing cache and keeps selected objects available for vector transforms. The desktop app bounds drawing paths at <strong>50,000</strong> and undo history at <strong>5,000 entries</strong>; actual performance depends on the system and drawing complexity.
+                Pen 11 bakes completed strokes into a sparse <strong>256×256 HiDPI <code class="m3-kbd">TileCache</code></strong>, accelerates erasing and lasso hit-testing with a <strong>128×128 spatial hash grid</strong>, and uses a HiDPI pixmap Selection drag cache for 1-blit-per-frame multi-stroke moves. It enforces O(1) oldest-stroke eviction at <strong>50,000</strong> strokes and caps undo/redo history at <strong>5,000 entries</strong>.
               </p>
             </details>
 
@@ -1246,17 +1269,19 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
                 <span class="material-symbols-rounded faq-chevron" aria-hidden="true">expand_more</span>
               </summary>
               <p class="m3-body-medium faq-answer">
-                <strong>No installation required.</strong> Pen 11 is shipped as a standalone portable <code class="m3-kbd">Pen 11.exe</code> and compressed <code class="m3-kbd">.ZIP</code> archive. You can download and run it directly from your Downloads folder, Desktop, or USB drive without administrator privileges.
+                <strong>No installation required.</strong> Pen 11 v2.3.0 ships as portable <code class="m3-kbd">Pen.11.exe</code> (22.1 MB) and <code class="m3-kbd">Pen-11-v2.3.0-Windows.zip</code> (21.9 MB). Because the binary is unsigned, Windows Defender SmartScreen may prompt on first run—verify the official SHA-256 checksums:<br>
+                <span class="m3-badge-pill m3-badge-pill--sm mt-3">EXE SHA-256: 31DDAC86491105954762619E6931ED29BB8C20E028B0713E0DF39C799FDCCC95</span>
+                <span class="m3-badge-pill m3-badge-pill--sm mt-3">ZIP SHA-256: E4DD2FF7C38B01B58EE6118E65A6D8728276298CF269A1C17BE770268E97C1DA</span>
               </p>
             </details>
 
             <details class="m3-card faq-item">
               <summary>
-                <span>How does Pen 11 achieve zero idle CPU usage?</span>
+                <span>How does Pen 11 keep idle resource use low?</span>
                 <span class="material-symbols-rounded faq-chevron" aria-hidden="true">expand_more</span>
               </summary>
               <p class="m3-body-medium faq-answer">
-                Pen 11 uses a native PyQt6 event-driven loop and cached rendering. CPU and memory usage vary with display configuration, hardware, graphics drivers, and drawing complexity.
+                Pen 11 uses an event-driven native PyQt6 loop, a sparse 256×256 <code class="m3-kbd">TileCache</code> with <strong>0 MB idle tile allocation</strong> before drawing, and a session-scoped Win32 named mutex with <code class="m3-kbd">QLocalServer</code> WAKEUP IPC (<code class="m3-kbd">SingleInstanceGuard</code>) so duplicate launches never spawn redundant processes.
               </p>
             </details>
 
@@ -1345,7 +1370,7 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
       <div class="download-dialog-header">
         <div>
           <div class="m3-flex-row m3-align-center m3-gap-xs mb-1">
-            <span class="m3-badge-pill m3-badge-pill--footer" data-gh-version>v2.2.0</span>
+            <span class="m3-badge-pill m3-badge-pill--footer" data-gh-version>v2.3.0</span>
             <span class="m3-label-small text-semibold text-primary">OFFICIAL RELEASE</span>
           </div>
           <h2 id="download-modal-title" class="download-dialog-title">Download Pen 11</h2>
@@ -1357,7 +1382,7 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
       </div>
 
       <!-- Option 1: Standalone .EXE (Recommended) -->
-      <a href="https://github.com/Narayan6204/Pen-11/releases/download/v2.2.0/Pen.11.exe" data-gh-download-url class="download-option-card">
+      <a href="https://github.com/Narayan6204/Pen-11/releases/download/v2.3.0/Pen.11.exe" data-gh-download-url class="download-option-card">
         <div class="download-option-info">
           <div class="download-option-icon">
             <svg width="22" height="22" viewBox="0 0 88 88" fill="currentColor" aria-hidden="true">
@@ -1369,11 +1394,11 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
               <span>Standalone .EXE</span>
               <span class="m3-badge-pill dl-badge-rec">Recommended</span>
             </div>
-            <div class="download-option-desc">Direct launch • Zero installation required</div>
+            <div class="download-option-desc">Pen.11.exe (Pen 11.exe / Pen11-x64.exe) • Zero install</div>
           </div>
         </div>
         <div class="text-right">
-          <span class="m3-label-small text-bold text-primary" data-gh-size>24.5 MB</span>
+          <span class="m3-label-small text-bold text-primary" data-gh-size>22.1 MB</span>
           <span class="material-symbols-rounded dl-chevron" aria-hidden="true">download</span>
         </div>
       </a>
@@ -1389,17 +1414,17 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
               <span>GitHub Release Download</span>
               <span class="m3-badge-pill dl-badge-fast">Official</span>
             </div>
-            <div class="download-option-desc">Open the latest official release assets on GitHub</div>
+            <div class="download-option-desc">Open the latest official release &amp; SHA-256 checksums on GitHub</div>
           </div>
         </div>
         <div class="text-right">
-          <span class="m3-label-small dl-mirror-meta" data-gh-size>24.5 MB</span>
+          <span class="m3-label-small dl-mirror-meta" data-gh-size>22.1 MB</span>
           <span class="material-symbols-rounded dl-chevron-mirror" aria-hidden="true">bolt</span>
         </div>
       </a>
 
       <!-- Option 3: .ZIP Archive (Firewall / School Friendly) -->
-      <a href="https://github.com/Narayan6204/Pen-11/releases/download/v2.2.0/Pen-11-v2.2.0-Windows.zip" data-gh-zip-url class="download-option-card">
+      <a href="https://github.com/Narayan6204/Pen-11/releases/download/v2.3.0/Pen-11-v2.3.0-Windows.zip" data-gh-zip-url class="download-option-card">
         <div class="download-option-info">
           <div class="download-option-icon">
             <span class="material-symbols-rounded" aria-hidden="true">folder_zip</span>
@@ -1408,16 +1433,19 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
             <div class="download-option-title">
               <span>Compressed .ZIP</span>
             </div>
-            <div class="download-option-desc">Safe for school &amp; office restricted networks</div>
+            <div class="download-option-desc">Pen-11-v2.3.0-Windows.zip • Safe for restricted networks</div>
           </div>
         </div>
         <div class="text-right">
-          <span class="m3-label-small text-bold text-primary" data-gh-zip-size>24.3 MB</span>
+          <span class="m3-label-small text-bold text-primary" data-gh-zip-size>21.9 MB</span>
           <span class="material-symbols-rounded dl-chevron" aria-hidden="true">download</span>
         </div>
       </a>
 
       <div class="dl-dialog-footer">
+        <p class="m3-body-small text-variant mb-2">
+          Unsigned portable build — if Windows Defender SmartScreen prompts on first launch, verify SHA-256 (EXE: <code>31DDAC86...CC95</code> • ZIP: <code>E4DD2FF7...C1DA</code>).
+        </p>
         <a href="https://github.com/Narayan6204/Pen-11/releases" target="_blank" rel="noopener noreferrer" class="dl-releases-link">
           <span>View all releases &amp; assets on GitHub</span>
           <span class="material-symbols-rounded icon-xs" aria-hidden="true">open_in_new</span>
@@ -1428,6 +1456,6 @@ python -m PyInstaller "Pen 11.spec" --noconfirm</code></pre>
   </dialog>
 
   <!-- Application Entry Point ES Module -->
-  <script type="module" src="js/app.js?v=20261126"></script>
+  <script type="module" src="js/app.js?v=20261219"></script>
 </body>
 </html>

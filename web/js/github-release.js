@@ -7,23 +7,23 @@
 const REPO_OWNER = 'Narayan6204';
 const REPO_NAME = 'Pen-11';
 const API_URL = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
-const CACHE_KEY = 'pen11_github_release_cache_v3';
+const CACHE_KEY = 'pen11_github_release_cache_v4';
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 // Tier 4: Hardcoded Resilience Fallback (Guarantees UI never breaks offline or during rate-limits)
 const STATIC_FALLBACK = {
-  tagName: 'v2.2.0',
-  version: '2.2.0',
-  name: 'v2.2.0',
-  publishedAt: '2026-10-21T15:37:28Z',
+  tagName: 'v2.3.0',
+  version: '2.3.0',
+  name: 'v2.3.0',
+  publishedAt: '2026-12-19T15:30:00Z',
   downloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/latest`,
-  directDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.2.0/Pen.11.exe`,
-  zipDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.2.0/Pen-11-v2.2.0-Windows.zip`,
+  directDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.3.0/Pen.11.exe`,
+  zipDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.3.0/Pen-11-v2.3.0-Windows.zip`,
   assetName: 'Pen.11.exe',
-  assetSize: 25707444,
-  sizeFormatted: '24.5 MB',
-  zipSizeFormatted: '24.3 MB',
-  body: 'High-performance screen annotation for Windows 11 with native RegisterHotKey shortcuts, high-DPI system tray integration, smooth whiteboard transitions, and pure freehand tablet inking.',
+  assetSize: 23218820,
+  sizeFormatted: '22.1 MB',
+  zipSizeFormatted: '21.9 MB',
+  body: 'v2.3.0 introduces a sparse 256x256 HiDPI TileCache and 128x128 spatial hash with O(1) 50,000-stroke eviction, 15 remappable Win32 hotkeys with Safe Mode and per-app exclusions, Tablet Profile Mode (Activate on Draw), responsive 3-tier toolbar density scaling, in-app shortcut help (i), hardware WDDM non-trailing cursors, zero-flicker OBB selection drag caching, and Win32 UIPI Admin-window detection.',
   source: 'static_fallback'
 };
 
@@ -39,7 +39,7 @@ export const GDRIVE_CONFIG = {
  * @returns {string}
  */
 export function formatBytes(bytes) {
-  if (!bytes || isNaN(bytes)) return '24.5 MB';
+  if (!bytes || isNaN(bytes)) return '22.1 MB';
   const units = ['B', 'KB', 'MB', 'GB'];
   let i = 0;
   let size = bytes;
@@ -110,8 +110,8 @@ export class GitHubReleaseManager {
     const zipAsset = assets.find(a => a.name.endsWith('.zip'));
 
     return {
-      tagName: json.tag_name || 'v2.0.0',
-      version: (json.tag_name || 'v2.0.0').replace(/^v/, ''),
+      tagName: json.tag_name || 'v2.3.0',
+      version: (json.tag_name || 'v2.3.0').replace(/^v/, ''),
       name: json.name || 'Pen 11 Release',
       publishedAt: json.published_at,
       downloadUrl: json.html_url || STATIC_FALLBACK.downloadUrl,

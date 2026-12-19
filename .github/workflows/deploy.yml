@@ -121,7 +121,7 @@ jobs:
                 route.fulfill({
                   status: 200,
                   contentType: 'application/json',
-                  body: JSON.stringify({ tag_name: 'v2.2.0', assets: [] })
+                  body: JSON.stringify({ tag_name: 'v2.3.0', assets: [] })
                 })
               );
               await page.addInitScript(() => {
@@ -170,7 +170,7 @@ jobs:
                 route.fulfill({
                   status: 200,
                   contentType: 'application/json',
-                  body: JSON.stringify({ tag_name: 'v2.2.0', assets: [] })
+                  body: JSON.stringify({ tag_name: 'v2.3.0', assets: [] })
                 })
               );
               await page.goto('http://localhost:3000/', { waitUntil: 'load' });

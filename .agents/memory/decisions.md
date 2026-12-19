@@ -1,6 +1,88 @@
 ﻿# Architecture Decisions — Pen 11
 > Add new entries at the TOP. Newest first.
 
+## Decision — 2026-12-19: `<= 64×64` Hardware Cursor Bounds, Incremental `_live_buffer` Rasterizer & Adaptive U-Turn Curve Subdivision
+
+**Context**: Fast pointer motion showed visible Windows software pointer-trail ghosting (due to `148×148` / `222×222` dev-px cursor bitmaps exceeding the `64×64` WDDM hardware cursor plane), $O(N)$ live stroke redraw + per-tile `release` baking stalls, and polygonal/kinked tight turns caused by a `5`-step Bézier cap, `AA_CompressHighFrequencyEvents=True`, and micro-jitter `quadTo(P, P)` mutations.
+
+**Choice**:
+1. Constrain `_update_cursor()` bitmap dimensions cleanly to `<= 64×64` device pixels across DPR `1.0–3.0` while keeping real 1:1 brush geometry for standard Pen/Highlighter/Eraser sizes and zero glyph clipping.
+2. Maintain an incremental HiDPI `_live_buffer` `QPixmap` during active `PEN`/`HIGHLIGHTER` strokes (drawing only the newest quadratic segment per `mouseMoveEvent`, compositing the single trailing tip with save/restore on translucent Highlighter, blitting finalized ink directly into `TileCache` via `bake_from_live_buffer()`, and releasing `_live_buffer` when idle/hidden).
+3. Subdivide `_eval_quad_segments()` and `_eval_curve_polyline()` adaptively up to `48` steps by control-polygon arc length + flatness, disable `AA_CompressHighFrequencyEvents`, and prevent `< 4.0 px` micro-jitter from mutating `raw_pressures[-1]` after move 1.
+
+**Rationale**: Keeps OS cursor movement on the zero-lag hardware cursor plane, drops per-move draw+paint to `< 0.14 ms` (`4–6 ms` release bake), preserves pixel parity with `_draw_stroke` (`0` diff on Pen; zero interior overlap on Highlighter), and produces smooth tight curves.
+
+---
+
+## Decision — 2026-12-19: Unparented Hidden Tool `_HotKeyMessageWindow`, Physical-Pixel `TileCache`, Ink-Expanded OBB & Unified Curve Tail
+
+**Context**: Fixing Pen 11's Top 5 production defects exposed four subtle Win32/Qt6 geometry invariants: (1) `HWND_MESSAGE` message-only windows are skipped by `HWND_BROADCAST`, so `TaskbarCreated` re-registration is dead unless the hidden hotkey window is top-level; (2) non-dyadic fractional DPI (`1.1`/`1.33`) produces oblique highlighter alpha seams unless tiles snap to integer physical pixels and blit without `SmoothPixmapTransform`; (3) resize handles must wrap outer ink width (`half_w`) with orthogonal axes and a `28 px` minimum box while curve tails in `mouseReleaseEvent` must match `_eval_curve_polyline`, `_draw_stroke`, and live `paintEvent` so hit-testing never diverges from rendered ink; and (4) multi-monitor `_OverlayMonitorSurface` hides the controller `OverlayWindow`, requiring every repaint, cursor change, unhide, and `SELECT` focus call to route through scene helpers.
+
+**Choice**:
+1. Keep `_HotKeyMessageWindow` as a never-shown top-level tool HWND (`Tool | FramelessWindowHint | WindowDoesNotAcceptFocus`, `WA_ShowWithoutActivating`) so it receives `WM_HOTKEY`, `WM_INPUTLANGCHANGE`, `WM_WTSSESSION_CHANGE`, **and** `HWND_BROADCAST` `TaskbarCreated`.
+2. Align `TileCache` tiles to `phys_px = max(1, int(round(TILE_SIZE * dpr)))` with `_tile_w_log = phys_px / dpr` and spawn `_OverlayMonitorSurface` windows when `len(screens) >= 2`, routing all 19 controller repaints via `_update_scene()`, cursor updates via `_set_scene_cursor()`, and `SELECT` focus to the surface under `QCursor.pos()`.
+3. Expand selection OBBs via `_expand_obb_to_handle_frame(obb, half_w, min_dim=28.0)` (orthogonalizing sheared multi-select polygons) and close `mouseReleaseEvent` curves with `quadTo(last_point, end_pt)` + `raw_points.append(end_pt)` so live, committed, and hit-test geometry are identical.
+4. Keep `WS_EX_NOACTIVATE` default while offering opt-in `tablet_foreground_mode`, per-app `hotkey_excluded_apps` pause, user-remappable `hotkey_bindings` (`SettingsAndShortcutsDialog`), and `scale_stroke_width` (`Fixed` default + `Alt` invert).
+
+**Rationale**: Fixes all 5 critical reliability issues without hurting single-monitor memory/speed, guarantees `max_alpha_diff=0` across fractional DPRs (`1.1`, `1.33`, `1.5`), and passes full Win32/offscreen/clean-room `.exe` verification.
+
+---
+
+## Decision — 2026-12-15: Sparse `256×256` `TileCache`, `128×128` Spatial Hash Grid, Compact Transform-Delta Undo & Zero-`QGraphicsEffect` UI
+
+**Context**: Profiling Pen 11 revealed four root causes of high RAM, frame drops, and input bugs: (1) full-screen monolithic `canvas_cache` + parented floating windows held virtual-desktop VRAM/DWM buffers even when idle or hidden; (2) eager per-stroke `QPainterPathStroker` `'hit_path'` objects consumed `+82.82 MB` per 5,000 strokes; (3) `mouseMoveEvent` recomputed all quadratic Bézier segments $O(N^2)$ from start to finish on every pointer sample with synchronous `gc.collect(0)` pauses; and (4) `QGraphicsOpacityEffect` / `QGraphicsDropShadowEffect` created offscreen FBO surfaces (`+61%` paint cost), while `Ctrl+Q` scoped registration broke quitting in Cursor/Hidden modes.
+
+**Choice**:
+1. Replace monolithic `canvas_cache` with sparse `256×256` HiDPI `TileCache` (lazy per-tile allocation, fractional-DPR seamless source-subrect `blit()`, empty-tile eviction) and unparent floating panels (`parent=None` in `MainAppCoordinator`) so `OverlayWindow.hide()` drops compositor/tile memory cleanly (`enforce_z_order()` + `QTimer.singleShot(0, ...)` preserve floating Z-order above `OverlayWindow` even during `SELECT` activation).
+2. Replace eager `hit_path` geometry with a `128×128` Spatial Hash Grid (`@property paths` invalidation + `_compute_spatial_sig()`), cached `'bounds'`, quadratic Bézier curve midpoint polyline evaluation (`_eval_curve_polyline`), analytical capsule hit-testing, and `O(1)` incremental live stroke segment buffering (`_live_segs`) + single reused `QPen`.
+3. Store invertible `QTransform` `'deltas'` on selection transforms (keeping `'states'` fallback & `'hit_path': None` reset compat) and cap `'clear'` undo history (`MAX_CLEAR_UNDOS = 10`).
+4. Eliminate all `QGraphicsEffect` usage (`FadeTooltip` via `windowOpacity` + shared `_FadeTooltipEventFilter`; `FloatingColorPalette` via `QRadialGradient`; `ToolbarWindow` via `[cursorMuted="true"]` QSS + `_ButtonOpacityState` compat wrapper), animate `ToolbarWindow` `minimumHeight` on expand (`maximumHeight` on collapse), and promote `Ctrl+Q` (`hotkey_id=6`) to always-global (`register_global`).
+
+**Rationale**: Cuts 5,000-stroke memory by 76% (`+82.82 MB` -> `+19.88 MB`), speeds up selection/erasing by 33×–64×, makes 1,000-point stylus drawing $O(1)$ per sample (`0.02 ms`), preserves 100% visual layout/animations and unit-test contracts, and ensures `Ctrl+Q` reliably exits from every mode.
+
+---
+
+## Decision — 2026-12-15: Win32 Mutex + `QLocalSocket.close()` Fix & Clean-Room `.exe` Packaging
+
+**Context**: Auditing `Pen 11.spec` and frozen `dist\Pen 11.exe` execution exposed a broken dangling `qpdf.dll` Qt plugin (referencing excluded `qt6pdf.dll`), unguarded `primaryScreen()` calls, empty-`APPDATA` fallback to CWD, silent `console=False` exception loss, and a Windows `QLocalServer` race where `SingleInstanceGuard._on_new_connection()` crashed on `conn.disconnectFromClient()` (`AttributeError` caught by `_install_crash_hook()` during clean-room `.exe` smoke testing).
+
+**Choice**:
+1. Pair a Win32 named mutex (`Local\Pen11_SingleInstance_Mutex_v1`) with `QLocalServer` in `process_manager.py`, flush client `WAKEUP` writes, and close server sockets with `conn.close()` instead of non-existent `conn.disconnectFromClient()`.
+2. Exclude `qpdf.dll` and unused global `.pth` packages in `Pen 11.spec`, guard `primaryScreen()` via `_safe_screen_rect()`, log unhandled tracebacks via `_install_crash_hook()`, and harden `APPDATA` resolution in `storage.py`.
+3. Compile cleanly via `--noconfirm --clean` into `dist\Pen 11.exe` and verify via an isolated `scratch/smoke_test_exe.py` harness (checking Win32 windows, `WS_EX_NOACTIVATE`, duplicate-instance IPC survival, and zero crash logs).
+
+**Rationale**: Ensures standalone `Pen 11.exe` builds deterministically without broken Qt plugin imports, silent startup crashes, or duplicate-launch crashes.
+
+---
+
+## Decision — 2026-12-13: Non-Activating Scrollable `FloatingHelpWindow` & Dynamic Toolbar `i` Button
+
+**Context**: Adding an in-app `i` info button to `ToolbarWindow` that opens an instructions & shortcuts panel with a cross (`✕`) close button risked breaking Cursor Mode active-button checks, hard-coded `557` collapse/expand height assertions, focus-stealing via `QScrollArea`/`QPushButton`, toolbar overlap when anchored to centered `btn_info`, and sibling flyout collisions with `color_palette` / `shape_menu` / `cursor_menu`.
+
+**Choice**:
+1. Add `btn_info` (`24x24`, `NoFocus`, `_install_fade_tooltip`, excluded from `_set_active_tool`) to `ToolbarWindow` and replace hardcoded `557` collapse/expand height fallbacks with dynamic `sizeHint().height()`.
+2. Subclass `FloatingPanel` as `FloatingHelpWindow` (`parent=self.overlay`, separate `HELP_WINDOW_STYLESHEET`) with fixed screen-clamped dimensions before `fade_in(160)` and matching `sizeHint()`, non-focusable `QScrollArea`/`btn_close` (`NoTextInteraction` labels), and Warm Parchment shortcut cards derived strictly from `main.py` behavior.
+3. Anchor `toggle_help()` horizontally against `self.toolbar` (`FloatingPanel._smart_position(self.help_window, self.toolbar, prefer_left=True, gap=8)`) with mutual fade-out dismissal against docked `color_palette`, `ClickMenuButton` flyouts, and size preset `QMenu`s, plus explicit inclusion in `enforce_z_order()`, `hide_toolboxes()`, and `_quit_app()`.
+
+**Rationale**: Reuses `FloatingPanel`'s proven non-activating Win32/drag/fade infrastructure (Ponytail) while preventing overlap, sibling collisions, focus stealing, and collapsed-pill bloat.
+
+---
+
+## Decision — 2026-12-13: Non-Activating UI with Selective SELECT-Only Focus, Global Ctrl+1/2/3 Wakeup, and Shift+Wheel Brush Resize
+
+**Context**: Pen 11 previously stole OS foreground focus via `OverlayWindow.mousePressEvent` (`self.setFocus()`), lacked `WS_EX_NOACTIVATE` / `WindowDoesNotAcceptFocus` on `OverlayWindow`, `ToolbarWindow`, and `FloatingPanel`, left `Ctrl+Q` registered globally, un-synced toolbar/cursor/Z-order state when returning from Cursor or Hidden mode (`set_click_through()` omitted `SetWindowPos HWND_TOPMOST`), and blocked hold-to-resize (`MOD_NOREPEAT`) or silent-failed `Ctrl+]`/`Ctrl+[` (`ERROR_HOTKEY_ALREADY_REGISTERED` 1409) without a Shape resize path or wheel fallback.
+
+**Choice**:
+1. Keep `OverlayWindow` (outside `ToolMode.SELECT`), `ToolbarWindow`, `FloatingColorPalette`, `CustomHoverMenu`, `SizeFeedback`, and `FadeTooltip` strictly non-activating (`WS_EX_NOACTIVATE` + `WM_MOUSEACTIVATE -> MA_NOACTIVATE` + `NoFocus` buttons; avoid `super().nativeEvent()` due to PyQt6 6.11 virtual dispatch access violation and return `(False, 0)`). Activate `OverlayWindow` solely on left-click / pointer down in `ToolMode.SELECT` after recording `_prev_foreground_hwnd`, and immediately restore foreground focus + `WS_EX_NOACTIVATE` when leaving `SELECT`, pressing `Esc`/`Delete`/`Backspace`, empty-lasso release, hiding, `undo()`, or `redo()`.
+2. Confirm user preference to keep `Ctrl+1`, `Ctrl+2`, and `Ctrl+3` always-global (alongside `Ctrl+Alt+S`, `Ctrl+Shift+1`, `Ctrl+Shift+2`) via a dedicated `_HotKeyMessageWindow` HWND, while moving `Ctrl+Q` to Drawing-Scoped (`register_scoped`) alongside `Ctrl+Z/Y/Shift+Z`, `Ctrl+Shift+C`, `Ctrl+P`, `Ctrl+B`, `Ctrl+]/[`, and backup `Ctrl+Alt+=/-`.
+3. Add `Shift + Mouse Wheel` live brush resizing (vertical + horizontal wheel tilt, 120-tick accumulator, `Ctrl|Alt` scroll-forwarding priority) for `PEN`, `HIGHLIGHTER`, `ERASER`, and `SHAPE`, drop `MOD_NOREPEAT` on size chords, and enforce topmost Z-order hierarchy via `MainAppCoordinator.enforce_z_order()`.
+
+**Alternatives Considered**:
+- Registering bare `Delete`/`Backspace`/`Esc` globally via `RegisterHotKey` while `WS_EX_NOACTIVATE` is active (rejected because kernel `RegisterHotKey` would intercept `Esc`/`Backspace`/`Delete` inside Start Menu, Alt+Tab, and external apps whenever ink was selected).
+- Moving `Ctrl+1/2/3` to drawing-scoped only (rejected per user preference for direct Cursor-to-Pen/Highlighter/Eraser wakeup).
+
+**Rationale**: Separates non-activating drawing/floating UI from `SELECT`-mode keyboard editing without kernel-level key hijacking, prevents hotkey collisions in Cursor mode (`Ctrl+Q`), provides reliable layout- and collision-independent sizing via `Shift + Wheel` and `Ctrl+Alt+=/-`, and ensures deterministic Win32 Z-order recovery across displays.
+
 ## Decision — 2026-11-26: Enforce Zero-`'unsafe-inline'` CSP via Declarative CSS Tokens & Native Web APIs
 
 **Context**: The companion website relied on an inline `<head>` theme script, 237 inline `style="..."` attributes across `web/index.html` and JS templates, a runtime `<style>` injector in unused `ripple.js`, dynamic `document.documentElement.style.setProperty` overrides in `theme.js`, a `502.9 KB` JPEG background with CSS `filter: invert()` on dark mode, and custom `<div>` modal overlays without native top-layer focus trapping.
@@ -232,3 +314,33 @@ grounded in the actual repository.
 - Software renderer: Too slow for 60fps stroke rendering
 
 **Rationale**: D3D11 is the native Windows graphics API, gives best compatibility with Per-Monitor V2 DPI and translucent compositing.
+
+---
+
+## Decision — 2026-12-19: Win32 GWLP_HWNDPARENT Panel Ownership + Top-Down Chained Z-Order
+
+**Context**: During `ToolMode.SELECT` drag, `OverlayWindow` legitimately accepts left-click activation (`MA_ACTIVATE`) for `Delete`/`Esc` focus. Without native ownership binding, Windows placed `OverlayWindow` above unparented Qt `Tool` panels until an async `enforce_z_order()` ran, making floating panels flicker/disappear. Conversely, Qt parent coupling hides floating panels when `OverlayWindow.hide()` runs.
+
+**Choice**: Keep `Qt parent=None` for floating panels so `OverlayWindow.hide()` never hides them, bind Win32 `GWLP_HWNDPARENT` (`_set_win32_owner(panel, overlay)`) at startup/`WinIdChange`, and update `enforce_z_order()` to chain top-to-bottom (`HWND_TOPMOST` -> `prev_hwnd` via `_set_topmost_noactivate(..., insert_after=prev_hwnd)`).
+
+**Rationale**: Enforces strict Z-order (`["sf", "tb", "ov"]`, `["hw", "tb", "ov"]`) in Win32 window manager atomically even during `WM_MOUSEACTIVATE`, eliminating selection flicker without disturbing Qt visibility independence.
+
+---
+
+## Decision — 2026-12-19: HiDPI Pixmap Drag Cache & O(1) Front-Eviction Spatial Offset
+
+**Context**: Dragging 200 variable-pressure strokes in `SELECT` mode mutated and re-tessellated all vector paths on every mouse move (`56.87 ms/frame`), and `MAX_STROKES=50000` eviction forced a full 50k spatial grid + tile-cache rebuild (`~700 ms/stroke`).
+
+**Choice**: Render selected strokes once on drag start into a bounded HiDPI `QPixmap` (`_prepare_selection_drag_cache`), translate only OBB + pixmap delta per move (`2.99 ms/frame`), and commit vector transforms once on release (`_apply_selection_drag_delta`). For `MAX_STROKES` eviction, use `_spatial_base_offset` (`_spatial_evict_front`) with incremental dirty-rect rebake + `_prune_undo_refs` index shifting.
+
+**Rationale**: Preserves exact vector fidelity (including live stroke width updates during `'scale'`) while delivering 60-300+ FPS drag performance and O(1) amortized eviction at 50k strokes.
+
+---
+
+## Decision — 2026-12-19: v2.3.0 Release Alignment, Density State Preservation, and Static CI Parity
+
+**Context**: Preparing `v2.3.0` (`2.3.0.0`) uncovered four accidental reset lines at the end of `ToolbarWindow._apply_viewport_density()` (`self._size_menus = []`, `self._density_mode = None`, `self._collapsed_target_height = 80`, `self._shape_icon_size = 24`) that wiped size menus and broke compact/ultra tiers, alongside swapped `Ctrl+Shift+1/2` docs, obsolete multi-monitor/`Direct3D11`/`Live Web Demo` copy, missing root `LICENSE`, and hardcoded `v2.2.0` workflow paths.
+
+**Choice**: Removed the accidental resets in `ToolbarWindow._apply_viewport_density()`, bumped `version_info.txt` + `AppSystemTray._show_about()` to `v2.3.0`, added root MIT `LICENSE`, updated `.github/workflows/build.yml` (`requirements.txt`, dynamic `$tag`) and `deploy.yml` (`v2.3.0` mock routes), and synchronized `web/`, `README.md`, `docs/USER_GUIDE.md`, and `docs/PEN11_NOTION_GUIDE.md` with rebuilt binary sizes and SHA-256 checksums.
+
+**Rationale**: Ensures executable UI behavior (`_size_menus` + compact/ultra pill sizes), website JSON-LD/downloads, and GitHub release/CI pipelines agree strictly without manual drift.

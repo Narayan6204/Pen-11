@@ -11,15 +11,16 @@ a = Analysis(
     runtime_hooks=[],
     excludes=[
         'PyQt6.QtQml', 'PyQt6.QtQuick', 'PyQt6.QtQuick3D', 'PyQt6.QtPdf', 
-        'PyQt6.QtMultimedia', 'PyQt6.QtBluetooth', '_ssl', 'ssl'
+        'PyQt6.QtMultimedia', 'PyQt6.QtBluetooth', '_ssl', 'ssl',
+        'PyQt5', 'PySide2', 'PySide6', 'keyboard', 'numpy', 'PIL', 'tkinter'
     ],
     noarchive=False,
     optimize=0,
 )
 
-# Exclude legacy software OpenGL (20.6MB), unused OpenSSL (7.2MB), Qt6Pdf (4.4MB), and extra image plugins
+# Exclude legacy software OpenGL (20.6MB), unused OpenSSL (7.2MB), Qt6Pdf + dangling qpdf plugin, and extra image plugins
 excluded_binaries = {
-    'opengl32sw.dll', 'qt6pdf.dll', 'libcrypto-3.dll', 'libssl-3.dll',
+    'opengl32sw.dll', 'qt6pdf.dll', 'qpdf.dll', 'libcrypto-3.dll', 'libssl-3.dll',
     'qopensslbackend.dll', 'qschannelbackend.dll', 'qtiff.dll', 'qwebp.dll'
 }
 a.binaries = [x for x in a.binaries if not any(x[0].lower().endswith(b) for b in excluded_binaries)]

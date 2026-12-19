@@ -21,13 +21,13 @@ jobs:
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
-        python-version: '3.11'
+        python-version: '3.12'
         architecture: 'x64'
 
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install PyQt6 keyboard pyinstaller
+        pip install -r requirements.txt
 
     - name: Build with PyInstaller
       run: |
@@ -36,8 +36,9 @@ jobs:
     - name: Verify and Prepare Executable
       run: |
         if (Test-Path "dist\Pen 11.exe") {
-            Copy-Item -Path "dist\Pen 11.exe" -Destination "dist\Pen11-x64.exe"
-            Compress-Archive -Path "dist\Pen 11.exe" -DestinationPath "dist\Pen-11-v2.2.0-Windows.zip" -Force
+            $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'v2.3.0' }
+            Copy-Item -Path "dist\Pen 11.exe" -Destination "dist\Pen11-x64.exe" -Force
+            Compress-Archive -Path "dist\Pen 11.exe" -DestinationPath "dist\Pen-11-$tag-Windows.zip" -Force
             Write-Host "Build verified successfully. Size: $((Get-Item 'dist\Pen 11.exe').Length) bytes"
         } else {
             Write-Error "dist\Pen 11.exe not found!"
@@ -51,7 +52,7 @@ jobs:
         path: |
           dist/Pen 11.exe
           dist/Pen11-x64.exe
-          dist/Pen-11-v2.2.0-Windows.zip
+          dist/Pen-11-*-Windows.zip
 
     - name: Publish GitHub Release
       if: startsWith(github.ref, 'refs/tags/v')
@@ -61,4 +62,4 @@ jobs:
         files: |
           dist/Pen 11.exe
           dist/Pen11-x64.exe
-          dist/Pen-11-v2.2.0-Windows.zip
+          dist/Pen-11-*-Windows.zip

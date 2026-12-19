@@ -1,5 +1,5 @@
 # Pen 11 — Project Mind Map
-> Last Updated: 2026-11-12
+> Last Updated: 2026-12-19
 
 ---
 
@@ -15,9 +15,9 @@ A companion Material Design 3 web landing page (hosted via Cloudflare Pages at h
 
 ```
 Pen 11/
-+-- main.py              Core app: overlay window, toolbar, drawing engine (~133 KB, 2952 lines)
-+-- storage.py           Validated settings persistence -> %APPDATA%/Pen11/settings.json (100 lines)
-+-- process_manager.py   Single-instance IPC guard via QLocalServer (2.3 KB)
++-- main.py              Core app: single-monitor overlay, toolbar, hotkeys, settings dialog, live Shortcuts panel
++-- storage.py           Validated settings persistence -> %APPDATA%/Pen11/settings.json (222 lines)
++-- process_manager.py   Session-scoped single-instance IPC guard via QLocalServer + Win32 mutex (6.5 KB)
 +-- requirements.txt     Runtime/build dependencies for PyQt6, keyboard, and PyInstaller
 +-- run.bat               Windows launcher pinned to venv\Scripts\python.exe
 +-- serve.js             Zero-dep Node.js local dev server for web/ preview (1.5 KB)
@@ -55,6 +55,7 @@ Pen 11/
 +-- GEMINI.md            Workspace rules for AI agent
 +-- Pen 11.spec          PyInstaller build spec
 +-- docs/
+|   +-- USER_GUIDE.md          Plain-English end-user guide (Quick Start, Tablets, Shortcuts, Settings, FAQ)
 |   +-- PEN11_NOTION_GUIDE.md  Notion-ready product, architecture, and extension reference
 ```
 
@@ -156,10 +157,7 @@ web/index.html
 
 | Area | Risk | Location |
 |------|------|----------|
-| Global `keyboard` hooks | Keys stay suppressed if exception before `unhook_all()` | main.py `setup_global_shortcuts()` ~L2160 |
-| Tablet pointer type int check | `event.pointerType() == 3` — integer comparison, not enum; may break in future PyQt6 | main.py `tabletEvent()` ~L987 |
-| Pressure variable-width rendering | Per-segment draw is O(N) — very long pressure-varied strokes may slow paintEvent | main.py `_draw_stroke()` ~L888 |
-| Web validation tooling | Web JavaScript syntax checks require Node.js, which is not part of the current environment | `web/js/` |
+| Web validation tooling | Web JavaScript syntax checks require Node.js when validating locally | `web/js/` |
 | Dependency isolation | Current machine uses a local `.pth` bridge to global PyQt6; fresh environments should install `requirements.txt` directly | `venv/Lib/site-packages/pen11_global_site.pth` |
 
 ---
@@ -167,7 +165,7 @@ web/index.html
 ## Critical Rules (NEVER VIOLATE)
 
 - **NEVER** use `widget.setCursor(BlankCursor)` directly — causes permanent invisible cursor. ALWAYS use `QApplication.setOverrideCursor()` stack
-- **NEVER** animate widget geometry — causes QPainter + QVBoxLayout crashes. ONLY animate `windowOpacity`
+- **NEVER** animate layout geometry EXCEPT `ToolbarWindow`'s height-locked collapse (`maximumHeight`) / expand (`minimumHeight`); do NOT attach `QGraphicsOpacityEffect` or `QGraphicsDropShadowEffect` on translucent tool windows
 - **NEVER** name the exe `Pen.11.exe` (dot) — correct name is `Pen 11.exe` (space)
 - **ONLY** hide cursor when mode == ToolMode.PEN (not Highlighter, not Eraser)
 - **ALWAYS** call `event.accept()` in `tabletEvent()` to prevent synthetic mouse event duplication
@@ -175,8 +173,12 @@ web/index.html
 ---
 
 ## Current Focus
-> Updated: 2026-08-28
+> Updated: 2026-12-15
 
+- Completed full Senior Systems & Performance optimization pass + adversarial review across `main.py`, `storage.py`, and `process_manager.py`: sparse `256×256` `TileCache`, `128×128` Spatial Hash Grid + analytical Bézier capsule hit-testing, $O(1)$ incremental live stroke segments, compact `QTransform` delta undo, zero `QGraphicsEffect`, global `Ctrl+Q`, Win32 EcoQoS idle power mode, isolated WinDLLs, single-click visible dots, and all 12 review edge-case fixes.
+- Rebuilt [`dist/Pen 11.exe`](file:///c:/Users/krish/OneDrive/Documents/Anitgravity%20Projects/Pen%2011/dist/Pen%2011.exe) (`23,081,011` bytes) via `--noconfirm --clean` and verified all Win32 unit/perf/clean-room `.exe` smoke tests.
+- Added compact `i` (`btn_info`) help button to `ToolbarWindow` (collapsible in `80px` pill, dynamic `sizeHint()` height) opening `FloatingHelpWindow(FloatingPanel)` — Warm Parchment scrollable instructions/shortcuts guide with top-right `✕` close button, non-activating `WS_EX_NOACTIVATE`/`MA_NOACTIVATE`, zero toolbar overlap, mutual flyout dismissal, `enforce_z_order()`/`hide_toolboxes()`/`_quit_app()` lifecycle hooks, and regression tests in `scratch/test_hotkey_focus_fixes.py` (`7/7` Win32 & Offscreen pass).
+- Fixed desktop focus-stealing (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`, selective `SELECT`-only foreground capture/restore), moved `Ctrl+Q` to Drawing-Scoped, bound `Win32HotKeyManager` to `_HotKeyMessageWindow`, fixed Cursor/Hidden/Whiteboard recovery + `enforce_z_order()` Win32 Z-order sync, enabled `Shift + Mouse Wheel` + repeatable `Ctrl+]`/`[` + `Ctrl+Alt+=/-` + `SHAPE` sizing, and added `scratch/test_hotkey_focus_fixes.py`.
 - Added `docs/PEN11_NOTION_GUIDE.md` as the consolidated maintainer/customization reference.
 
 - All popups now use `FloatingPanel._smart_position()` — screen-edge aware, multi-monitor safe (commit `1e39d44`)
