@@ -7,7 +7,7 @@ description: >
   Use this skill BEFORE writing any animation code in main.py.
 ---
 
-# PyQt6 Animation Skill — Pen 11
+# PyQt6 Animation Skill ï¿½ Pen 11
 
 ## MANDATORY: Read Before Writing Any Animation Code
 
@@ -21,15 +21,15 @@ rules WILL cause the app to crash silently or freeze on Windows 11.
 
 ```
 MainAppCoordinator (QObject)
-+-- OverlayWindow          — Full-screen transparent drawing canvas
-¦                            Flags: FramelessWindowHint + WA_TranslucentBackground
-+-- ToolbarWindow          — Floating pill-shaped toolbar
-¦                            Flags: FramelessWindowHint + WA_TranslucentBackground
-¦                            Custom paintEvent using QPainter + QPainterPath
-+-- FloatingColorPalette   — Sub-panel for color picking
-+-- FloatingShapeToolbox   — Sub-panel for shape selection
++-- OverlayWindow          ï¿½ Full-screen transparent drawing canvas
+ï¿½                            Flags: FramelessWindowHint + WA_TranslucentBackground
++-- ToolbarWindow          ï¿½ Floating pill-shaped toolbar
+ï¿½                            Flags: FramelessWindowHint + WA_TranslucentBackground
+ï¿½                            Custom paintEvent using QPainter + QPainterPath
++-- FloatingColorPalette   ï¿½ Sub-panel for color picking
++-- FloatingShapeToolbox   ï¿½ Sub-panel for shape selection
 
-ShortcutSignals (QObject)  — Central signal bus connecting all windows
+ShortcutSignals (QObject)  ï¿½ Central signal bus connecting all windows
 ```
 
 Critical constraints:
@@ -51,7 +51,7 @@ on any widget in Pen 11:
 | minimumHeight   | int     | Expand from zero upward     | Use with maximumHeight       |
 | pos             | QPoint  | Slide widget across screen  | Safe on top-level windows    |
 | windowOpacity   | float   | Fade entire window in/out   | Only on top-level QWidget    |
-| geometry        | QRect   | RESTRICTED — see Section 3  | Only safe on non-layout widgets |
+| geometry        | QRect   | RESTRICTED ï¿½ see Section 3  | Only safe on non-layout widgets |
 
 ### How to Use maximumHeight Animation (Recommended for Toolbar)
 
@@ -92,9 +92,9 @@ anim.start()
 
 ---
 
-## 3. CRASH REFERENCE — Banned Techniques
+## 3. CRASH REFERENCE ï¿½ Banned Techniques
 
-### CRASH #1 — QGraphicsOpacityEffect Segfault
+### CRASH #1 ï¿½ QGraphicsOpacityEffect Segfault
 
 Symptom: App crashes silently with no Python traceback. Process dies.
 
@@ -116,7 +116,7 @@ hide/show widgets without fading.
 
 ---
 
-### CRASH #2 — Geometry Animation on Layout-Managed Widgets
+### CRASH #2 ï¿½ Geometry Animation on Layout-Managed Widgets
 
 Symptom: App crashes with "QPainter: It is not safe to use pixmaps outside
 the GUI thread" or "QPainter::begin: A paint device can only be painted
@@ -128,7 +128,7 @@ a new QPainter pass while the previous frame's QPainter may still be active.
 
 BANNED CODE:
 ```python
-# NEVER DO THIS — widget is inside a QVBoxLayout
+# NEVER DO THIS ï¿½ widget is inside a QVBoxLayout
 anim = QPropertyAnimation(toolbar_button, b"geometry")
 ```
 
@@ -137,7 +137,7 @@ instead of geometry of children. Hide/show children BEFORE the animation.
 
 ---
 
-### CRASH #3 — QPixmap Snapshot During Paint
+### CRASH #3 ï¿½ QPixmap Snapshot During Paint
 
 Symptom: "QPainter::begin: Paint device returned engine == 0, type: 3"
 
@@ -155,7 +155,7 @@ Use maximumHeight or opacity instead.
 
 ---
 
-### CRASH #4 — setFixedSize During Active Animation
+### CRASH #4 ï¿½ setFixedSize During Active Animation
 
 Symptom: Widget jumps to wrong size, layout corrupts, or silent crash.
 
@@ -175,7 +175,7 @@ anim.finished handler, AFTER the animation fully completes.
 
 ---
 
-### WARNING — Starting Animation Before Widget is Shown
+### WARNING ï¿½ Starting Animation Before Widget is Shown
 
 Symptom: Animation plays but widget does not move/resize.
 
@@ -191,10 +191,10 @@ before starting an animation that reads the current widget size.
 Any animation that can be triggered repeatedly MUST use a state machine.
 
 ### States
-  0 = EXPANDED    — Fully visible, animation idle
-  1 = COLLAPSING  — Currently shrinking (animation running)
-  2 = COLLAPSED   — Fully hidden, animation idle
-  3 = EXPANDING   — Currently growing (animation running)
+  0 = EXPANDED    ï¿½ Fully visible, animation idle
+  1 = COLLAPSING  ï¿½ Currently shrinking (animation running)
+  2 = COLLAPSED   ï¿½ Fully hidden, animation idle
+  3 = EXPANDING   ï¿½ Currently growing (animation running)
 
 ### Complete Implementation Template
 
@@ -215,7 +215,7 @@ class AnimatedToolbar(QWidget):
     def start_collapse(self):
         if self._collapse_state == 2:   # Already collapsed
             return
-        if self._collapse_state == 3:   # Currently expanding — reverse
+        if self._collapse_state == 3:   # Currently expanding ï¿½ reverse
             self._height_anim.stop()
 
         self._collapse_state = 1
@@ -243,7 +243,7 @@ class AnimatedToolbar(QWidget):
     def start_expand(self):
         if self._collapse_state == 0:   # Already expanded
             return
-        if self._collapse_state == 1:   # Currently collapsing — reverse
+        if self._collapse_state == 1:   # Currently collapsing ï¿½ reverse
             self._height_anim.stop()
 
         self._collapse_state = 3
@@ -303,24 +303,24 @@ def _on_toolbar_done(self, expanded):
   1. visibility_changed(False) fires
   2. Coordinator saves _palette_was_visible state
   3. Coordinator closes sub-panels (palette, shape toolbox, menus)
-  4. ToolbarWindow.start_collapse() runs — hides buttons — animates shrink
+  4. ToolbarWindow.start_collapse() runs ï¿½ hides buttons ï¿½ animates shrink
   5. [300ms animation plays]
-  6. _on_anim_finished() — state = COLLAPSED — emit toolbar_animation_finished(False)
+  6. _on_anim_finished() ï¿½ state = COLLAPSED ï¿½ emit toolbar_animation_finished(False)
 
 ### Correct Expand Order (Canvas Show)
   1. visibility_changed(True) fires
-  2. ToolbarWindow.start_expand() runs — animates grow
+  2. ToolbarWindow.start_expand() runs ï¿½ animates grow
   3. [300ms animation plays]
-  4. _on_anim_finished() — restores buttons — state = EXPANDED
+  4. _on_anim_finished() ï¿½ restores buttons ï¿½ state = EXPANDED
   5. emit toolbar_animation_finished(True)
-  6. Coordinator receives signal — restores color palette if it was open
+  6. Coordinator receives signal ï¿½ restores color palette if it was open
 
 ---
 
 ## 6. Problem ? Solution Quick Reference
 
 Problem: Collapse/shrink a widget smoothly
-Solution: Section 4 — 4-State Machine + maximumHeight animation
+Solution: Section 4 ï¿½ 4-State Machine + maximumHeight animation
 
 Problem: Fade a floating sub-window in or out
 Solution: windowOpacity animation (Section 2). Window must be top-level.
@@ -329,7 +329,7 @@ Problem: Slide a panel in from the side
 Solution: pos animation (Section 2). Store hidden position off-screen.
 
 Problem: Animate two things one after the other
-Solution: Qt signals — finished.connect(start_next). Never use QTimer delays.
+Solution: Qt signals ï¿½ finished.connect(start_next). Never use QTimer delays.
 
 Problem: Animate two things at the same time
 Solution:
@@ -407,11 +407,11 @@ Check existing imports at top of main.py before adding duplicates.
 ## 10. Testing Checklist After Every Animation Change
 
 - [ ] App starts without crash
-- [ ] Ctrl+5 once — toolbar shrinks, canvas hides
-- [ ] Ctrl+5 again — toolbar expands, canvas shows
-- [ ] Ctrl+5 rapidly 5 times — no crash, no stuck state
-- [ ] Open Color Palette, press Ctrl+5 twice — palette restores correctly
-- [ ] Open Shape Toolbox, press Ctrl+5 — toolbox closes before collapse
+- [ ] Ctrl+Shift+2 once ï¿½ toolbar shrinks, canvas hides
+- [ ] Ctrl+Shift+2 again ï¿½ toolbar expands, canvas shows
+- [ ] Ctrl+Shift+2 rapidly 5 times ï¿½ no crash, no stuck state
+- [ ] Open Color Palette, press Ctrl+Shift+2 twice ï¿½ palette restores correctly
+- [ ] Open Shape Toolbox, press Ctrl+Shift+2 ï¿½ toolbox closes before collapse
 - [ ] Drawing works normally after animation completes
 - [ ] Dragging toolbar pill works when collapsed
 - [ ] _collapse_state ends at 0 (EXPANDED) or 2 (COLLAPSED), never 1 or 3
@@ -422,8 +422,8 @@ Check existing imports at top of main.py before adding duplicates.
 
 | File      | Relevant Section                                      |
 |:----------|:------------------------------------------------------|
-| main.py   | ShortcutSignals — add coordination signals here       |
-| main.py   | ToolbarWindow.__init__ — init _height_anim, states    |
-| main.py   | ToolbarWindow — add start_collapse, start_expand      |
-| main.py   | MainAppCoordinator.__init__ — connect signals         |
-| main.py   | MainAppCoordinator — hide_toolboxes, visibility logic |
+| main.py   | ShortcutSignals ï¿½ add coordination signals here       |
+| main.py   | ToolbarWindow.__init__ ï¿½ init _height_anim, states    |
+| main.py   | ToolbarWindow ï¿½ add start_collapse, start_expand      |
+| main.py   | MainAppCoordinator.__init__ ï¿½ connect signals         |
+| main.py   | MainAppCoordinator ï¿½ hide_toolboxes, visibility logic |

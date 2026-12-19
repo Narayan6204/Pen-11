@@ -2,15 +2,18 @@
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%2011%20%7C%2010-lightgrey.svg)
-![Python](https://img.shields.io/badge/python-3.10+-yellow.svg)
-![PyQt6](https://img.shields.io/badge/GUI-PyQt6%20Direct3D11-green.svg)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-pen--11.pages.dev-orange?style=flat&logo=cloudflarepages)](https://pen-11.pages.dev/)
+![Python](https://img.shields.io/badge/python-3.11+-yellow.svg)
+![PyQt6](https://img.shields.io/badge/GUI-PyQt6%20Win32-green.svg)
+[![Release](https://img.shields.io/badge/release-v2.3.0-blue.svg)](https://github.com/Narayan6204/Pen-11/releases/latest)
+[![Website](https://img.shields.io/badge/Website-pen--11.pages.dev-orange?style=flat&logo=cloudflarepages)](https://pen-11.pages.dev/)
 
-A lightweight, free screen annotation tool for Windows 10 and 11. Annotate, sketch, and highlight over applications, presentations, IDEs, and video calls without taking focus away from the underlying window.
+A lightweight, free screen annotation tool for Windows 10 and 11 (**v2.3.0**, `2026-12-19`). Annotate, sketch, and highlight over applications, presentations, IDEs, and video calls without taking focus away from the underlying window.
 
-🌐 **Try it in your browser:** Test the vector drawing engine without downloading anything on our [Live Web Demo](https://pen-11.pages.dev/).
+🌐 **Official Website & Docs:** Visit [pen-11.pages.dev](https://pen-11.pages.dev/) for releases, feature highlights, and documentation.
 
-🧭 **Developer reference:** See the [Pen 11 Product, Architecture & Extension Guide](docs/PEN11_NOTION_GUIDE.md) for a Notion-ready explanation of features, runtime flow, customization points, persistence, testing, and feature-development checklists.
+📘 **User Guide:** Read the plain-English [Pen 11 User Guide](docs/USER_GUIDE.md) for quick start, drawing tips, tablet setup (Gaomon/Wacom/Huion), custom shortcuts, and troubleshooting.
+
+🧭 **Developer reference:** See the [Pen 11 Product, Architecture & Extension Guide](docs/PEN11_NOTION_GUIDE.md) for architecture, runtime flow, customization points, persistence, testing, and extension checklists.
 
 <p align="center">
   <img src="assets/screenshot_palette.png" alt="Pen 11 Toolbar & Color Palette" height="400" style="margin: 0 28px;">
@@ -37,60 +40,56 @@ How does Pen 11 compare against traditional desktop screen markers?
 | Feature | 🖊️ **Pen 11** | ✏️ **Epic Pen** | 🖋️ **gInk** |
 | :--- | :--- | :--- | :--- |
 | **Price & License** | **100% Free & Open Source (MIT)** | Free (Crippled) / **$25+ Pro Paywall** | Free & Open Source (GPL) |
-| **UI & Design System** | **Modern Windows 11 Fluent / M3 Pill UI** with animated toolbar transitions | Outdated legacy Win32 UI, rigid window frame | Barebones WinForms / GDI+ UI |
-| **Pen Tablet & Stylus** | **Native pressure sensitivity & auto stylus eraser flip** (`tabletEvent()`) | Stylus pressure & advanced features locked behind Pro | Basic Wintab/stylus support, no automatic eraser flip |
-| **Rendering Engine** | **Two-Layer Backing Cache** with incremental stroke baking and vector transforms | $O(N)$ redraw loop; stutters under heavy drawing | GDI+ CPU redraw loop; noticeable lag on complex canvases |
-| **Vector Selection & Lasso**| **Oriented Bounding Box (OBB)**: drag, rotate, scale, and delete strokes | None in Free version; limited basic moves in Pro | None (bitmap-style clear/undo only) |
-| **Geometric Shapes** | **Dedicated Shapes Toolbox** (Line, Arrow, Rectangle, Rounded Rect, Circle, Triangle) with Shift-constrain | Manual shapes locked behind paid Pro version | Rudimentary shapes, no gesture detection |
-| **Edge & Taskbar Safety** | **Smart screen-edge detection (`_smart_position()`)** with auto-flip & multi-monitor support | Basic dock snapping; frequently occluded by taskbar | Fixed positioning; can overflow display edges |
-| **Memory & Resource Use**| Native PyQt6 overlay with cached rendering and normal event-driven idle behavior | 80–150 MB RAM, background helper services | ~40–60 MB RAM, software rasterized |
-| **Installation** | **100% Portable single `.exe`** (Zero registry clutter) | Windows installer (`.msi`/`.exe`) required | Portable zip |
-| **Web Companion** | **[Interactive Web Demo](https://pen-11.pages.dev/)** available anywhere | None | None |
+| **UI & Design System** | **Warm Parchment Floating Pill UI** with animated collapse/expand & 3-tier DPI auto-scaling | Outdated legacy Win32 UI, rigid window frame | Barebones WinForms / GDI+ UI |
+| **Pen Tablet & Stylus** | **Native pressure, auto eraser flip & Tablet Profile Mode** (`tabletEvent()`) | Stylus pressure & advanced features locked behind Pro | Basic Wintab/stylus support, no automatic eraser flip |
+| **Rendering Engine** | **256×256 Sparse HiDPI `TileCache`** + `128×128` spatial hash (`O(1)` 50k stroke eviction) | $O(N)$ redraw loop; stutters under heavy drawing | GDI+ CPU redraw loop; noticeable lag on complex canvases |
+| **Vector Selection & Lasso**| **Oriented Bounding Box (OBB)** with HiDPI pixmap drag cache & `GWLP_HWNDPARENT` zero-flicker layering | None in Free version; limited basic moves in Pro | None (bitmap-style clear/undo only) |
+| **Geometric Shapes** | **6-Shape Flyout Menu** (Line, Arrow, Rectangle, Rounded Rect, Circle, Triangle) with `Shift`-constrain | Manual shapes locked behind paid Pro version | Rudimentary shapes, no gesture detection |
+| **Display & Taskbar Safety** | **Primary-display snapped canvas & `_smart_position()`** with taskbar-safe auto-flip & screen-mirroring reliability | Basic dock snapping; frequently occluded by taskbar | Fixed positioning; can overflow display edges |
+| **Hotkeys & Customization** | **15 remappable Win32 hotkeys**, Safe Mode, per-app `.exe` exclusions, & live `i` Help overlay | Fixed hotkeys in Free version | Static INI hotkeys |
+| **Installation** | **100% Portable single `.exe`** (`22.1 MB`, zero registry clutter) | Windows installer (`.msi`/`.exe`) required | Portable zip |
+| **Web Companion** | **[Official Landing Page & Docs](https://pen-11.pages.dev/)** | None | None |
 
 ---
 
 ## ✨ Features & Engineering Highlights
 
 ### 🖊️ Pen Tablet & Stylus Support
-* **Pressure-Sensitive Variable-Width Strokes:** Integrated native `tabletEvent()` processing reads continuous hardware pressure values (`event.pressure()`). Enjoy natural, expressive calligraphic lines that dynamically taper with your hand pressure.
-* **Automatic Stylus Eraser-End Flipping:** Automatically detects when you flip your stylus over (`PointerType.Eraser`). Flip to erase, and flip right back to immediately resume drawing with your previous tool without ever clicking the toolbar.
-* **Duplicate Event Rejection:** Explicitly consumes and isolates `QTabletEvent` inputs to prevent Qt from generating synthetic duplicate mouse events, ensuring stutter-free inking.
+* **Pressure-Sensitive Variable-Width Strokes:** Native `tabletEvent()` processing reads continuous hardware pressure (`event.pressure()`), tapering calligraphic strokes smoothly while preserving slow, delicate curves.
+* **Automatic Stylus Eraser-End Flipping:** Detects stylus eraser flipping (`PointerType.Eraser`) to erase immediately and restore your previous drawing tool when flipped back.
+* **Tablet Profile Mode (`Activate on Draw`):** Toggle in **Tray → Settings & Shortcuts...** (or right from the tray menu) so drawing activates Pen 11 as the foreground window, letting Gaomon, Wacom, and Huion drivers switch automatically to your `Pen 11.exe` button profile.
 
-### 🧭 Smart Screen-Edge Aware Popups (`_smart_position()`)
-* **Multi-Monitor Boundary Detection:** Automatically determines the target monitor using `QApplication.screenAt()` based on your active cursor or button position.
-* **Intelligent Auto-Flip:** Sub-menus and color palettes compute available display geometry (`availableGeometry()`). If a flyout approaches the left/right screen edge or taskbar, it automatically flips orientation horizontally and vertically with safety margins.
-* **Taskbar & Dock Protection:** Never lose menus behind the Windows Taskbar or secondary monitor boundaries.
+### 🧭 Single-Display Snap, Screen Mirroring & Smart Popups (`_smart_position()`)
+* **Primary-Display Hardware-Snapped Canvas:** `OverlayWindow` anchors directly to your primary display (`QApplication.primaryScreen()`) and adapts automatically to resolution, DPI, and `primaryScreenChanged` / `geometryChanged` events—ideal for single-screen workflows and projector/screen-mirroring sessions without cross-DPI distortion.
+* **Taskbar-Safe Auto-Flip (`_smart_position()`):** Flyouts, the Color Palette, and the Help overlay compute `availableGeometry()` (`_safe_screen_rect()`) and flip orientation automatically with safety margins so panels never clip off-screen or hide behind the Windows Taskbar.
+* **3-Tier Compact Toolbar Scaling:** `ToolbarWindow._apply_viewport_density()` automatically scales button sizes, padding, and collapsed pill height across **`normal`** (`80 px` wide), **`compact`** (`68 px`, viewport height `< 590 px`), and **`ultra`** (`56 px`, viewport height `< 470 px`) tiers for high-DPI and small displays.
 
-### ⚡ Two-Layer Accelerated Backing Cache Engine
-* **Incremental Backing Cache:** Completed strokes are baked into an off-screen high-DPI raster cache (`QPixmap` backing store), while selected objects remain available for live vector transforms.
-* **Incremental Vector Baking:** Completed drawing strokes are incrementally baked into the cache upon release (`_bake_stroke_to_cache()`), consuming virtually zero CPU cycles during continuous inking.
-* **Ghost-Free Vector Transforms:** Selected objects are temporarily isolated from the static cache during drag, rotate, or scale operations, allowing live vector manipulation before rebaking.
-* **DPI-Aware Backing Store:** Automatically regenerates backing buffers on monitor DPI changes (`DevicePixelRatioChange`) to ensure pin-sharp lines on 4K/retina displays.
+### ⚡ Sparse `TileCache`, Spatial Hash & Non-Trailing Hardware Cursor
+* **`256×256` Sparse HiDPI `TileCache`:** Allocates 0 MB when idle and incrementally bakes only dirty tiles (`O(dirty tiles)`) with integer-pixel blitting and `DevicePixelRatioChange` regeneration for sharp 4K/HiDPI ink.
+* **`128×128` Spatial Hash & `O(1)` 50k Eviction:** Hit-testing, lasso selection, and sweep erasing query a `128×128` spatial hash (`GRID_CELL = 128`), with `O(1)` front-eviction via `_spatial_evict_front()` when exceeding `MAX_STROKES = 50,000`.
+* **Hardware WDDM Cursor (`<=64×64` px):** Size-matched Pen, Highlighter, and Eraser cursors are rendered into HiDPI pixmaps capped at `64×64` physical pixels and cached via an `OrderedDict` LRU so the pointer stays crisp and never trails fast strokes.
 
-### 💬 FadeTooltip Singleton (Flicker-Free Tooltips)
-* **Smooth Fading Micro-Interactions:** Custom singleton tooltip manager with smooth alpha fade-in/fade-out transitions and zero border flicker.
-* **Zero Window Focus Stealing:** Engineered with `Qt.WindowDoesNotAcceptFocus` and Windows `WS_EX_NOACTIVATE` flags—hovering over toolbar buttons never steals window focus from typing, slide presentations, or coding IDEs.
+### 📐 Zero-Flicker Vector Selection & HiDPI Drag Cache
+* **Oriented Bounding Box (OBB) Engine:** Click-select or lasso strokes and transform them (move, scale, rotate with `15°` Shift-snap, recolor, or delete). Hold **`Alt` while resizing** to toggle proportional stroke-width scaling, or flip the default in Tray/Settings.
+* **HiDPI Pixmap Drag Cache:** `_prepare_selection_drag_cache()` rasterizes selected strokes once at drag start so multi-stroke drags run at one blit per frame before committing vector transforms on release.
+* **Zero-Flicker `GWLP_HWNDPARENT` Layering:** Floating panels bind Win32 ownership (`_set_win32_owner`) to `OverlayWindow` so controls stay strictly above the canvas without Qt hide coupling or Z-order flicker.
 
-### 🎬 Animated Toolbar Interactions
-* **Smooth Toolbar Collapse / Expand:** Toggle ink visibility (`Ctrl+Shift+2`) and the toolbar transitions into a compact floating pill handle using Qt property animations.
-* **Non-Blocking Opacity Fades:** Floating sub-panels (Palette, Shapes, Cursors) fade in and out (`InOutSine`). Rapid clicks dynamically reverse animation from current opacity, avoiding visual snapping.
+### 🎬 Compact Toolbar, `i` Help Overlay & Smooth Transitions
+* **Compact Collapsible Pill:** Pressing `Ctrl+Shift+1` hides ink and animates the toolbar down to a compact pill handle. To keep the bar slim, the dedicated toolbar Undo button was removed while keeping `Ctrl+Z` (up to `5,000` undo steps + `10` clear snapshots) and `Ctrl+Y` / `Ctrl+Shift+Z` Redo.
+* **`i` Help Overlay (`FloatingHelpWindow`):** Click the `i` button on the toolbar for a non-activating, Warm Parchment reference card that dynamically mirrors your custom bindings and flags any OS shortcut conflicts.
+* **Zero Focus Stealing & Capture Exclusion:** Floating UI widgets use `Qt.WindowDoesNotAcceptFocus`, `WS_EX_NOACTIVATE`, and `WDA_EXCLUDEFROMCAPTURE` (where supported by Windows 10/11) so hovering or dragging never steals focus or clutters recordings.
 
-### 🪟 Independent Floating Sub-Toolbars
-* **Modular Floating Panels:** Palette, Shapes Menu, and Cursor Toolbars can be independently dragged and placed anywhere across your desktop.
-* **Smart Drag Synchronization:** Dragging the main toolbar naturally pulls attached flyouts along. The toolbar position persists; Shapes and Color Palette positions are session-only, and the Color Palette docks beside the toolbar on each reopen.
-* **Auto-Dismiss on Tool Switch:** Selecting a drawing tool cleanly dismisses transient menus while keeping your favorite color palette open.
+### ⌨️ 15 Remappable Win32 Hotkeys, Safe Mode & App Exclusions
+* **Native `RegisterHotKey` Engine (`Win32HotKeyManager`):** Uses `WM_HOTKEY` rather than global `WH_KEYBOARD_LL` hooks—zero polling lag and automatic re-registration on session unlock (`WM_WTSSESSION_CHANGE`), `TaskbarCreated`, and keyboard layout changes (`WM_INPUTLANGCHANGE`).
+* **Customize in `Tray → Settings & Shortcuts...` (`SettingsAndShortcutsDialog`):**
+  * Remap or disable any of the **15 shortcuts** with live OS conflict probing (`Conflict (err)` badges).
+  * **Safe Mode:** Uncheck *"Keep `Ctrl+1/2/3` & `Ctrl+Q` global in Cursor Mode"* so browsers, Excel, and editors retain those shortcuts when you aren't drawing.
+  * **Per-App Hotkey Exclusions:** Pause drawing-scoped shortcuts automatically whenever up to 64 configured `.exe` apps (e.g., `excel.exe, code.exe, photoshop.exe`) are in the foreground.
 
-### 📐 Smart Objects & Pure Vector Selection
-* **Oriented Bounding Box (OBB) Engine:** Group, rotate, drag, and scale multiple strokes simultaneously with oriented bounding box physics.
-* **Dedicated Precision Shapes Suite:** Draw mathematically perfect Lines, Arrows, Rectangles, Rounded Rectangles, Circles, and Triangles via the dedicated floating shape toolbox with Shift-constrained aspect ratios.
-
-### ⌨️ Native Win32 Hotkeys & Windows 11 Shell Integration
-* **Zero Hooking Lag:** Uses native Win32 `RegisterHotKey` instead of low-level keyboard hooks (`WH_KEYBOARD_LL`). Zero CPU usage, no antivirus false-positives, and no timeout drops under heavy CPU load.
-* **Persistent System Tray Presence:** Explicit `AppUserModelID` registration and multi-resolution tray icons keep Pen 11 accessible in the Windows 11 notification area even when running in the background.
-
-### 💾 Persistent State & Single-Instance Safety
-* **Zero-Loss Storage Manager:** Automatically saves your favorite pen widths, colors, shape selections, and toolbar coordinates to `%APPDATA%/Pen11/settings.json`.
-* **Single-Instance IPC Guard:** Inter-process communication via `QLocalServer`/`QLocalSocket` guarantees only one instance runs at a time, preventing duplicate background processes and hotkey collisions.
+### 💾 Persistence, UIPI Admin Warning & Session-Scoped IPC
+* **Atomic JSON Persistence (`SettingsManager`):** Saves preferences, sizes, colors, and shortcut bindings atomically to `%APPDATA%\Pen11\settings.json`.
+* **Session-Scoped Win32 Mutex IPC (`SingleInstanceGuard`):** Uses `Local\Pen11_SingleInstance_Mutex_v1` plus a per-session `QLocalServer`/`QLocalSocket` (`Pen11_SingleInstance_v1_s{SESSION_ID}`) to wake the active instance cleanly and detect elevated-instance (`ERROR_ACCESS_DENIED`) conflicts.
+* **UIPI Admin-Window Warning:** Detects when an elevated (Administrator) window holds focus and displays a one-time tray notice (`Pen 11 — Admin Window Detected`) explaining Windows UIPI overlay restrictions.
 
 ---
 
@@ -101,7 +100,7 @@ How does Pen 11 compare against traditional desktop screen markers?
 * **💻 Developers & Designers:**
   Highlight lines of code during pull request reviews, sketch architecture and data-flow diagrams during live pair programming, and circle bugs directly over running applications without stealing window focus. Group, rotate, and scale strokes with pure vector Oriented Bounding Box (OBB) selection.
 * **🎤 Business Presenters & Streamers:**
-  Guide audience focus during webinars and software demos using highlighters, precision arrows, and callouts. Collapse the toolbar to an unobtrusive pill (`Ctrl+Shift+2`) when recording clean screencasts or sharing screens on Zoom, Teams, and OBS.
+  Guide audience focus during webinars and software demos using highlighters, precision arrows, and callouts. Collapse the toolbar to an unobtrusive pill (`Ctrl+Shift+1`) when recording clean screencasts or sharing screens on Zoom, Teams, and OBS.
 
 ---
 
@@ -109,106 +108,122 @@ How does Pen 11 compare against traditional desktop screen markers?
 
 Get up and running in under 30 seconds:
 
-1. **Download & Launch:** Grab the standalone `Pen 11.exe` from the [Releases](https://github.com/Narayan6204/Pen-11/releases/latest) page. Double-click to launch immediately—no installation wizard, administrator rights, or background services required.
-2. **Start Drawing (`Ctrl+1`):** Use your mouse or graphics tablet to annotate anywhere. Press `Ctrl+1` for Pen, `Ctrl+2` for Highlighter, or `Ctrl+3` for Eraser.
-3. **Toggle & Present (`Ctrl+Shift+2`):** Press `Ctrl+Shift+2` to toggle ink visibility and collapse the toolbar into an unobtrusive floating pill handle for clean presentations. Press `Ctrl+Shift+C` whenever you want to wipe the canvas clean.
+1. **Download & Launch:** Grab `Pen 11.exe` (or `Pen-11-v2.3.0-Windows.zip`) from the [Releases](https://github.com/Narayan6204/Pen-11/releases/latest) page. Double-click to launch immediately—no installer or background services required.
+2. **Start Drawing (`Ctrl+1`):** Use your mouse or graphics tablet to annotate anywhere on your primary display. Press `Ctrl+1` for Pen, `Ctrl+2` for Highlighter, or `Ctrl+3` for Eraser.
+3. **Click Through (`Ctrl+Shift+2`) or Hide (`Ctrl+Shift+1`):** Press `Ctrl+Shift+2` to toggle Cursor Mode (clicks pass through while drawings stay visible), or `Ctrl+Shift+1` to hide ink and collapse the toolbar into a compact pill handle. Press `Ctrl+Shift+C` to clear the screen (undoable with `Ctrl+Z`).
 
-Tool sizes are bounded for predictable rendering: Pen **1–30 px**, Highlighter
-**5–80 px**, and Eraser **10–100 px**.
+Tool sizes are bounded for predictable rendering: Pen **1–30 px** (`±1 px`), Highlighter **5–80 px** (`±5 px`), and Eraser **10–100 px** (`±10 px`) via **`Shift + Mouse Wheel`** or hold-to-repeat `Ctrl+]` / `Ctrl+[`.
+
+---
+
+## 📦 Release v2.3.0 (2026-12-19)
+
+| Asset | Size | SHA-256 |
+| :--- | :--- | :--- |
+| `Pen 11.exe` / `Pen11-x64.exe` | `23,218,820` bytes (`22.1 MB`) | `31DDAC86491105954762619E6931ED29BB8C20E028B0713E0DF39C799FDCCC95` |
+| `Pen-11-v2.3.0-Windows.zip` | `22,972,581` bytes (`21.9 MB`) | `E4DD2FF7C38B01B58EE6118E65A6D8728276298CF269A1C17BE770268E97C1DA` |
 
 ---
 
 ## ⌨️ Complete Shortcut Guide
 
-| Shortcut | Action |
-| :--- | :--- |
-| `Ctrl` + `1` | Select **Pen Tool** (100% pure freehand vector inking) |
-| `Ctrl` + `2` | Select **Highlighter Tool** |
-| `Ctrl` + `3` | Select **Eraser Tool** |
-| `Ctrl` + `Alt` + `S` | Select **Selection Mode** (select and transform annotations) |
-| `Ctrl` + `Shift` + `1` | Toggle **Cursor mode** while preserving visible drawings |
-| `Ctrl` + `Shift` + `2` | Toggle **Ink Visibility** (Collapses / Expands Toolbar) |
-| `Ctrl` + `Z` | **Undo** the latest action (up to 5,000 history entries) |
-| `Ctrl` + `Shift` + `C` | **Clear Screen** (Wipes all annotations) |
-| `Ctrl` + `]` | **Increase** Active Tool Size |
-| `Ctrl` + `[` | **Decrease** Active Tool Size |
-| `Ctrl` + `P` | Toggle **Color Palette** |
-| `Ctrl` + `B` | Cycle **Whiteboard / Blackboard / Transparent Mode** |
-| `Ctrl` + `Q` | **Exit Application** |
-| `Ctrl` or `Alt` + mouse wheel | Scroll the underlying app while a drawing tool is active; drawing takes priority while the left button is held |
-| `Delete` / `Backspace` | Delete selected shape or stroke (in Selection Mode) |
-| `Shift` + `Draw` | Constrain to 1:1 aspect ratio (Square/Circle) or 45° line angle |
-| **Long-Press Tool** | Opens instant quick-size radial selector |
-| **Shapes Toolbox** | Draw Line, Arrow, Rectangle, Rounded Rect, Circle, Triangle |
+All 15 keyboard shortcuts can be remapped or disabled in **Tray → Settings & Shortcuts...** and inspected anytime via the toolbar **`i` Help** button (`FloatingHelpWindow`):
 
-> 💡 **Intelligent Hotkey Scoping:** Inking shortcuts (`Ctrl+Z`, `Ctrl+P`, `Ctrl+B`, `Ctrl+]`, `Ctrl+[`) are automatically unhooked when the canvas is hidden (`Ctrl+Shift+2`) or when in Cursor Mode (`Ctrl+Shift+1`), so all your favorite shortcuts in VS Code, Word, Chrome, and Photoshop continue working seamlessly without conflict.
+| Default Shortcut | Action | Tier |
+| :--- | :--- | :--- |
+| `Ctrl` + `1` | Select **Pen Tool** (freehand vector inking) | Tool Toggle *(Global; Scoped in Safe Mode)* |
+| `Ctrl` + `2` | Select **Highlighter Tool** | Tool Toggle *(Global; Scoped in Safe Mode)* |
+| `Ctrl` + `3` | Select **Eraser Tool** | Tool Toggle *(Global; Scoped in Safe Mode)* |
+| `Ctrl` + `Alt` + `S` | Select **Selection / Lasso Mode** | Always Global |
+| `Ctrl` + `Shift` + `1` | **Hide / Show Canvas** (Collapses / Expands Toolbar) | Always Global |
+| `Ctrl` + `Shift` + `2` | **Toggle Cursor Mode** (disabled while canvas is hidden) | Canvas Open |
+| `Ctrl` + `Q` | **Quit Pen 11** | Tool Toggle *(Global; Scoped in Safe Mode)* |
+| `Ctrl` + `Z` | **Undo** latest action (up to 5,000 entries, 10 clear snapshots) | Scoped |
+| `Ctrl` + `Y` / `Ctrl` + `Shift` + `Z` | **Redo** undone action | Scoped |
+| `Ctrl` + `Shift` + `C` | **Clear Screen** (undoable with `Ctrl+Z`) | Scoped |
+| `Ctrl` + `]` / `Ctrl` + `[` | **Increase / Decrease** Active Tool Size *(hold to repeat)* | Scoped |
+| `Ctrl` + `P` | Toggle **Color Palette** | Scoped |
+| `Ctrl` + `B` | Cycle **Transparent → Whiteboard → Blackboard** | Scoped |
+| `Shift` + `Mouse Wheel` | Smoothly resize **Pen / Shape (`±1px`), Highlighter (`±5px`), or Eraser (`±10px`)** | Active Drawing |
+| `Delete` / `Backspace` | Delete selected strokes (in Selection Mode) | Selection Mode |
+| `Alt` + `Resize Drag` | Toggle fixed vs. proportional stroke-width scaling | Selection Mode |
+| `Esc` | Cancel drag/lasso, or clear current selection | Selection Mode |
+| `Shift` + `Draw` / `Handle` | Constrain `1:1` square/circle, `90°` triangle, `45°` line/arrow, or `15°` rotate snap | Drawing / Selection |
+| **Long-Press Tool (`400 ms`)** | Open quick-size preset menu (`Mini` – `Maximum`) | Toolbar |
+
+> 💡 **Intelligent Hotkey Scoping:** Scoped shortcuts (`Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`, `Ctrl+Shift+C`, `Ctrl+P`, `Ctrl+B`, `Ctrl+]`, `Ctrl+[`) are automatically released when the canvas is hidden (`Ctrl+Shift+1`), in Cursor Mode (`Ctrl+Shift+2`), or whenever a foreground app matches your **excluded `.exe` list**. Enable **Safe Mode** in **Tray → Settings & Shortcuts...** to release `Ctrl+1/2/3` and `Ctrl+Q` in Cursor Mode too.
 
 ---
 
 ## ❓ Frequently Asked Questions (FAQ)
 
 ### 1. Which graphics tablets and styluses are supported?
-Pen 11 supports any tablet or stylus compatible with the Windows Ink / Wintab platform, including **Wacom** (Intuos, One, Cintiq), **Huion**, **XP-Pen**, **Gaomon**, and **Microsoft Surface Pen**. Pressure-sensitive stroke tapering and automatic eraser-end stylus flipping work out of the box with zero configuration.
+Pen 11 supports Windows Ink / Wintab tablets and styluses including **Wacom**, **Huion**, **XP-Pen**, **Gaomon** (e.g., M1230), and **Microsoft Surface Pen** with pressure-sensitive stroke tapering and automatic eraser-end flipping. Enable **Tablet Profile Mode (Activate on Draw)** in the tray menu or **Settings & Shortcuts...** if your driver requires foreground focus to auto-switch to a `Pen 11.exe` button profile.
 
-### 2. How does multi-monitor support work?
-Pen 11 is multi-monitor native. The drawing canvas spans your virtual desktop across all connected monitors, and the smart positioning engine (`_smart_position()`) continuously monitors display boundaries. Flyout menus dynamically detect which display they reside on and automatically flip orientation so they never clip across screen borders or slip under the Windows Taskbar.
+### 2. Does Pen 11 support multiple monitors, high-DPI scaling, or screen mirroring?
+Pen 11 intentionally snaps its canvas to your **primary display** (`QApplication.primaryScreen()`) rather than spanning across multiple monitors. This prevents cross-DPI stretching, guarantees crisp alignment during **screen mirroring** (projectors and presentations), and adapts automatically when your primary screen resolution or scaling changes (`primaryScreenChanged` / `geometryChanged`). Popups use `_smart_position()` against `availableGeometry()` so they stay clear of the Windows Taskbar, and `ToolbarWindow._apply_viewport_density()` automatically scales between `normal`, `compact`, and `ultra` tiers on high-DPI or small screens.
 
 ### 3. How do I completely uninstall Pen 11?
 Pen 11 is 100% portable:
 * It does **not** write to the Windows Registry.
 * It does **not** install hidden background services.
-* **To uninstall:** Simply delete `Pen 11.exe`.
-* If you also want to remove your saved tool sizes and palette preferences, delete the configuration folder at:
-  ```text
-  %APPDATA%\Pen11\
-  ```
+* **To uninstall:** Quit Pen 11 (`Ctrl+Q`) and delete `Pen 11.exe`.
+* To remove saved preferences and rotating logs (`pen11.log`), delete `%APPDATA%\Pen11\` and `%LOCALAPPDATA%\Pen11\`.
 
-### 4. Can I draw over fullscreen applications, games, and presentation slideshows?
-Yes. Pen 11 creates a transparent, click-through capable Windows desktop overlay with non-activating window flags (`Qt.WindowDoesNotAcceptFocus` / `WS_EX_NOACTIVATE`). It can draw over PowerPoint slideshows, PDF readers, browser tabs, and other Windows desktop applications. For video games, run the game in **Borderless Windowed** mode to allow Windows desktop overlays to render on top.
+### 4. Can I draw over fullscreen applications, games, and Administrator windows?
+Pen 11 creates a transparent, click-through capable overlay using non-activating flags (`Qt.WindowDoesNotAcceptFocus` / `WS_EX_NOACTIVATE`) so it draws smoothly over slideshows, PDFs, browsers, IDEs, and games running in **Borderless Windowed** mode. Note that Windows **UIPI** prevents non-elevated overlays from drawing above elevated (**Administrator**) apps such as Task Manager or Admin PowerShell—Pen 11 detects this and shows a one-time tray notice (`Pen 11 — Admin Window Detected`).
 
-### 5. How does Pen 11 manage drawing and undo history?
-Completed strokes are incrementally baked into a high-DPI backing cache, while selected objects remain vector data during transforms. The desktop app limits undo history to 5,000 entries and drawing paths to 50,000 paths to keep resource use bounded. Actual performance depends on display size, hardware, and the complexity of the drawing.
+### 5. How does Pen 11 manage drawing performance and undo history?
+Completed strokes bake into a `256×256` sparse HiDPI `TileCache`, hit-testing and erasing use a `128×128` spatial hash with `O(1)` front-eviction at `50,000` strokes (`MAX_STROKES`), and selection moves use a single-blit-per-frame HiDPI pixmap drag cache. Undo history keeps up to `5,000` entries and `10` full-screen clear snapshots.
 
 ### 6. Does Pen 11 steal window focus from my active applications?
-No. Both the full-screen overlay canvas and floating toolbars strictly use non-activating window flags. You can sketch over PowerPoint presentations, Word documents, browser tabs, or code editors without clicking out of your active workspace.
+No. Both the overlay canvas and floating panels use non-activating Win32 flags by default, so typing, coding, and slide navigation continue uninterrupted unless you explicitly enable **Tablet Profile Mode (Activate on Draw)**.
 
 ---
 
 ## 💻 System Requirements
 
-Pen 11 is a native PyQt6 desktop application with an event-driven idle loop. Actual memory and CPU use vary with display configuration, drawing complexity, and Windows graphics drivers.
+Pen 11 is a native PyQt6 desktop application with an event-driven idle loop and dynamic Windows 11 EcoQoS throttling when idle.
 
-* **OS:** Windows 10 or Windows 11 (64-bit recommended)
-* **RAM:** Depends on display configuration, drawing complexity, and Windows
-* **Graphics:** A Windows-compatible graphics stack supported by Qt
-* **Storage:** Approximately 25 MB for the current Windows executable; the release ZIP is larger
-* **Display:** Supports all resolutions (720p, 1080p, 2K, 4K, Ultrawide) and high refresh rates (60Hz, 120Hz, 144Hz+)
+* **OS:** Windows 10 or Windows 11 (64-bit)
+* **RAM:** Minimal idle footprint (`0 MB` tile allocation until ink is drawn; scales with canvas complexity and display DPR)
+* **Graphics:** Any Windows-compatible graphics stack supported by Qt
+* **Storage:** `22.1 MB` (`23,218,820` bytes) for `Pen 11.exe` / `Pen11-x64.exe` (`21.9 MB` for `Pen-11-v2.3.0-Windows.zip`)
+* **Display:** Supports standard, 2K, 4K, ultrawide, and high-DPI displays with automatic 3-tier toolbar density scaling
 
 ---
 
 ## 🛠️ Developer & Build Guide
 
-### Running from Source
+### Installing & Running from Source
 ```bash
 # 1. Clone the repository
 git clone https://github.com/Narayan6204/Pen-11.git
 cd "Pen-11"
 
-# 2. Create the virtual environment
+# 2. Create the virtual environment (Python 3.11+ / 3.12 recommended)
 py -3 -m venv venv
 
-# 3. Install dependencies
+# 3. Install dependencies from requirements.txt (PyQt6 & PyInstaller)
 venv\Scripts\python.exe -m pip install -r requirements.txt
 
 # 4. Run the app
 venv\Scripts\python.exe main.py
 ```
 
+### Running Tests & Verification
+```bash
+venv\Scripts\python.exe -m unittest test_selection.py
+venv\Scripts\python.exe test_crash.py
+# In local dev environments that include scratch/:
+# venv\Scripts\python.exe scratch\verify_suite.py --skip-exe
+```
+
 ### Compiling Standalone Executable
 ```bash
-venv\Scripts\python.exe -m PyInstaller "Pen 11.spec" --noconfirm
+venv\Scripts\python.exe -m PyInstaller "Pen 11.spec" --noconfirm --clean
 ```
-*The compiled binary will be placed directly in the `dist/` directory as `Pen 11.exe`.*
+*The compiled binary is written to `dist/Pen 11.exe`.*
 
 ---
 
@@ -236,6 +251,6 @@ If you find Pen 11 helpful for your studies, teaching, or daily workflow and wan
 
 ## 📄 License & Credits
 
-Released under the **MIT License**.
+Released under the **[MIT License](LICENSE)** (Copyright © 2026 Narayan Dev).
 
 Developed with ♥ by **Narayan Dev**.
