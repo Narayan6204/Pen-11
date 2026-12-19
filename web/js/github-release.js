@@ -15,14 +15,14 @@ const STATIC_FALLBACK = {
   tagName: 'v2.3.0',
   version: '2.3.0',
   name: 'v2.3.0',
-  publishedAt: '2026-12-19T15:30:00Z',
+  publishedAt: '2026-12-19T15:40:55Z',
   downloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/latest`,
   directDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.3.0/Pen.11.exe`,
   zipDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.3.0/Pen-11-v2.3.0-Windows.zip`,
   assetName: 'Pen.11.exe',
-  assetSize: 23218820,
-  sizeFormatted: '22.1 MB',
-  zipSizeFormatted: '21.9 MB',
+  assetSize: 26405532,
+  sizeFormatted: '25.2 MB',
+  zipSizeFormatted: '24.9 MB',
   body: 'v2.3.0 introduces a sparse 256x256 HiDPI TileCache and 128x128 spatial hash with O(1) 50,000-stroke eviction, 15 remappable Win32 hotkeys with Safe Mode and per-app exclusions, Tablet Profile Mode (Activate on Draw), responsive 3-tier toolbar density scaling, in-app shortcut help (i), hardware WDDM non-trailing cursors, zero-flicker OBB selection drag caching, and Win32 UIPI Admin-window detection.',
   source: 'static_fallback'
 };
@@ -39,7 +39,7 @@ export const GDRIVE_CONFIG = {
  * @returns {string}
  */
 export function formatBytes(bytes) {
-  if (!bytes || isNaN(bytes)) return '22.1 MB';
+  if (!bytes || isNaN(bytes)) return '25.2 MB';
   const units = ['B', 'KB', 'MB', 'GB'];
   let i = 0;
   let size = bytes;

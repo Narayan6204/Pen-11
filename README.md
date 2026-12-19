@@ -47,7 +47,7 @@ How does Pen 11 compare against traditional desktop screen markers?
 | **Geometric Shapes** | **6-Shape Flyout Menu** (Line, Arrow, Rectangle, Rounded Rect, Circle, Triangle) with `Shift`-constrain | Manual shapes locked behind paid Pro version | Rudimentary shapes, no gesture detection |
 | **Display & Taskbar Safety** | **Primary-display snapped canvas & `_smart_position()`** with taskbar-safe auto-flip & screen-mirroring reliability | Basic dock snapping; frequently occluded by taskbar | Fixed positioning; can overflow display edges |
 | **Hotkeys & Customization** | **15 remappable Win32 hotkeys**, Safe Mode, per-app `.exe` exclusions, & live `i` Help overlay | Fixed hotkeys in Free version | Static INI hotkeys |
-| **Installation** | **100% Portable single `.exe`** (`22.1 MB`, zero registry clutter) | Windows installer (`.msi`/`.exe`) required | Portable zip |
+| **Installation** | **100% Portable single `.exe`** (`25.2 MB`, zero registry clutter) | Windows installer (`.msi`/`.exe`) required | Portable zip |
 | **Web Companion** | **[Official Landing Page & Docs](https://pen-11.pages.dev/)** | None | None |
 
 ---
@@ -120,8 +120,8 @@ Tool sizes are bounded for predictable rendering: Pen **1–30 px** (`±1 px`), 
 
 | Asset | Size | SHA-256 |
 | :--- | :--- | :--- |
-| `Pen 11.exe` / `Pen11-x64.exe` | `23,218,820` bytes (`22.1 MB`) | `31DDAC86491105954762619E6931ED29BB8C20E028B0713E0DF39C799FDCCC95` |
-| `Pen-11-v2.3.0-Windows.zip` | `22,972,581` bytes (`21.9 MB`) | `E4DD2FF7C38B01B58EE6118E65A6D8728276298CF269A1C17BE770268E97C1DA` |
+| `Pen 11.exe` / `Pen11-x64.exe` | `26,405,532` bytes (`25.2 MB`) | `F2A19A9A69C06C7C0E4EB628BBB8CFB1A35CEF22DA7F82A4883238FBC1182286` |
+| `Pen-11-v2.3.0-Windows.zip` | `26,137,051` bytes (`24.9 MB`) | `B24191FA1348881CBFD615A32BE6F06CB6D1F24B482604EE5190F3DA2135EC9B` |
 
 ---
 
@@ -188,7 +188,7 @@ Pen 11 is a native PyQt6 desktop application with an event-driven idle loop and 
 * **OS:** Windows 10 or Windows 11 (64-bit)
 * **RAM:** Minimal idle footprint (`0 MB` tile allocation until ink is drawn; scales with canvas complexity and display DPR)
 * **Graphics:** Any Windows-compatible graphics stack supported by Qt
-* **Storage:** `22.1 MB` (`23,218,820` bytes) for `Pen 11.exe` / `Pen11-x64.exe` (`21.9 MB` for `Pen-11-v2.3.0-Windows.zip`)
+* **Storage:** `25.2 MB` (`26,405,532` bytes) for `Pen.11.exe` / `Pen11-x64.exe` (`24.9 MB` for `Pen-11-v2.3.0-Windows.zip`)
 * **Display:** Supports standard, 2K, 4K, ultrawide, and high-DPI displays with automatic 3-tier toolbar density scaling
 
 ---
