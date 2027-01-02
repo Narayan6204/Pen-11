@@ -121,7 +121,15 @@ jobs:
                 route.fulfill({
                   status: 200,
                   contentType: 'application/json',
-                  body: JSON.stringify({ tag_name: 'v2.3.0', assets: [] })
+                  body: JSON.stringify({
+                    tag_name: 'v2.4.0',
+                    assets: [
+                      { name: 'Pen-11-Setup-2.4.0.0.exe', browser_download_url: 'https://downloads.test/setup.exe', size: 28279939 },
+                      { name: 'Pen-11-v2.4.0-Windows.zip', browser_download_url: 'https://downloads.test/pen11.zip', size: 26241489 },
+                      { name: 'Pen.11.exe', browser_download_url: 'https://downloads.test/pen11.exe', size: 26510357 },
+                      { name: 'Pen11-x64.exe', browser_download_url: 'https://downloads.test/pen11-x64.exe', size: 26510357 }
+                    ]
+                  })
                 })
               );
               await page.addInitScript(() => {
@@ -138,6 +146,19 @@ jobs:
 
               await page.goto('http://localhost:3000/', { waitUntil: 'load' });
               await page.evaluate(() => document.fonts.ready);
+              await page.waitForFunction(() => document.querySelector('[data-gh-version]')?.textContent === 'v2.4.0');
+              const releaseLinks = await page.evaluate(() => ({
+                portable: document.querySelector('[data-gh-download-url]')?.getAttribute('href'),
+                installer: document.querySelector('[data-gh-installer-url]')?.getAttribute('href'),
+                zip: document.querySelector('[data-gh-zip-url]')?.getAttribute('href'),
+                installerSize: document.querySelector('[data-gh-installer-size]')?.textContent
+              }));
+              if (releaseLinks.portable !== 'https://downloads.test/pen11.exe'
+                  || releaseLinks.installer !== 'https://downloads.test/setup.exe'
+                  || releaseLinks.zip !== 'https://downloads.test/pen11.zip'
+                  || releaseLinks.installerSize !== '27.0 MB') {
+                throw new Error(`Release download links mismatch: ${JSON.stringify(releaseLinks)}`);
+              }
 
               for (const mode of ['light', 'dark']) {
                 if (mode === 'dark') {
@@ -170,7 +191,15 @@ jobs:
                 route.fulfill({
                   status: 200,
                   contentType: 'application/json',
-                  body: JSON.stringify({ tag_name: 'v2.3.0', assets: [] })
+                  body: JSON.stringify({
+                    tag_name: 'v2.4.0',
+                    assets: [
+                      { name: 'Pen-11-Setup-2.4.0.0.exe', browser_download_url: 'https://downloads.test/setup.exe', size: 28279939 },
+                      { name: 'Pen-11-v2.4.0-Windows.zip', browser_download_url: 'https://downloads.test/pen11.zip', size: 26241489 },
+                      { name: 'Pen.11.exe', browser_download_url: 'https://downloads.test/pen11.exe', size: 26510357 },
+                      { name: 'Pen11-x64.exe', browser_download_url: 'https://downloads.test/pen11-x64.exe', size: 26510357 }
+                    ]
+                  })
                 })
               );
               await page.goto('http://localhost:3000/', { waitUntil: 'load' });

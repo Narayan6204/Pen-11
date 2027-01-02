@@ -7,23 +7,25 @@
 const REPO_OWNER = 'Narayan6204';
 const REPO_NAME = 'Pen-11';
 const API_URL = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases/latest`;
-const CACHE_KEY = 'pen11_github_release_cache_v4';
+const CACHE_KEY = 'pen11_github_release_cache_v5';
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
 // Tier 4: Hardcoded Resilience Fallback (Guarantees UI never breaks offline or during rate-limits)
 const STATIC_FALLBACK = {
-  tagName: 'v2.3.0',
-  version: '2.3.0',
-  name: 'v2.3.0',
-  publishedAt: '2026-12-19T15:40:55Z',
+  tagName: 'v2.4.0',
+  version: '2.4.0',
+  name: 'Pen 11 v2.4.0',
+  publishedAt: '2027-01-02T14:19:36Z',
   downloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/latest`,
-  directDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.3.0/Pen.11.exe`,
-  zipDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.3.0/Pen-11-v2.3.0-Windows.zip`,
+  directDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.4.0/Pen.11.exe`,
+  zipDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.4.0/Pen-11-v2.4.0-Windows.zip`,
+  installerDownloadUrl: `https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/v2.4.0/Pen-11-Setup-2.4.0.0.exe`,
   assetName: 'Pen.11.exe',
-  assetSize: 26405532,
-  sizeFormatted: '25.2 MB',
-  zipSizeFormatted: '24.9 MB',
-  body: 'v2.3.0 introduces a sparse 256x256 HiDPI TileCache and 128x128 spatial hash with O(1) 50,000-stroke eviction, 15 remappable Win32 hotkeys with Safe Mode and per-app exclusions, Tablet Profile Mode (Activate on Draw), responsive 3-tier toolbar density scaling, in-app shortcut help (i), hardware WDDM non-trailing cursors, zero-flicker OBB selection drag caching, and Win32 UIPI Admin-window detection.',
+  assetSize: 26510357,
+  sizeFormatted: '25.3 MB',
+  zipSizeFormatted: '25.0 MB',
+  installerSizeFormatted: '27.0 MB',
+  body: 'Pen 11 v2.4.0 adds automatic tablet setup, customizable stylus side buttons, F13–F24 tablet keys, and an optional per-user Windows installer. It also improves drawing, selection, Undo/Redo, display-scaling recovery, and duplicate-launch handling.',
   source: 'static_fallback'
 };
 
@@ -39,7 +41,7 @@ export const GDRIVE_CONFIG = {
  * @returns {string}
  */
 export function formatBytes(bytes) {
-  if (!bytes || isNaN(bytes)) return '25.2 MB';
+  if (!bytes || isNaN(bytes)) return '25.3 MB';
   const units = ['B', 'KB', 'MB', 'GB'];
   let i = 0;
   let size = bytes;
@@ -106,21 +108,28 @@ export class GitHubReleaseManager {
 
   _parseReleaseJson(json) {
     const assets = json.assets || [];
-    const exeAsset = assets.find(a => a.name.endsWith('.exe')) || assets[0];
+    const exeAsset =
+      assets.find(a => /^Pen\.11\.exe$/i.test(a.name))
+      || assets.find(a => /^Pen11-x64\.exe$/i.test(a.name))
+      || assets.find(a => /\.exe$/i.test(a.name) && !/^Pen-11-Setup-/i.test(a.name))
+      || assets[0];
     const zipAsset = assets.find(a => a.name.endsWith('.zip'));
+    const installerAsset = assets.find(a => /^Pen-11-Setup-.*\.exe$/i.test(a.name));
 
     return {
-      tagName: json.tag_name || 'v2.3.0',
-      version: (json.tag_name || 'v2.3.0').replace(/^v/, ''),
+      tagName: json.tag_name || 'v2.4.0',
+      version: (json.tag_name || 'v2.4.0').replace(/^v/, ''),
       name: json.name || 'Pen 11 Release',
       publishedAt: json.published_at,
       downloadUrl: json.html_url || STATIC_FALLBACK.downloadUrl,
       directDownloadUrl: exeAsset ? exeAsset.browser_download_url : STATIC_FALLBACK.directDownloadUrl,
       zipDownloadUrl: zipAsset ? zipAsset.browser_download_url : STATIC_FALLBACK.zipDownloadUrl,
+      installerDownloadUrl: installerAsset ? installerAsset.browser_download_url : (json.html_url || STATIC_FALLBACK.downloadUrl),
       assetName: exeAsset ? exeAsset.name : STATIC_FALLBACK.assetName,
       assetSize: exeAsset ? exeAsset.size : STATIC_FALLBACK.assetSize,
       sizeFormatted: exeAsset ? formatBytes(exeAsset.size) : STATIC_FALLBACK.sizeFormatted,
       zipSizeFormatted: zipAsset ? formatBytes(zipAsset.size) : STATIC_FALLBACK.zipSizeFormatted,
+      installerSizeFormatted: installerAsset ? formatBytes(installerAsset.size) : STATIC_FALLBACK.installerSizeFormatted,
       body: json.body || STATIC_FALLBACK.body
     };
   }
@@ -167,6 +176,10 @@ export class GitHubReleaseManager {
       el.setAttribute('href', release.zipDownloadUrl || release.downloadUrl);
     });
 
+    document.querySelectorAll('[data-gh-installer-url]').forEach(el => {
+      el.setAttribute('href', release.installerDownloadUrl || release.downloadUrl);
+    });
+
     // Update the optional mirror link only when a mirror is configured.
     document.querySelectorAll('[data-gdrive-download-url]').forEach(el => {
       if (GDRIVE_CONFIG.fileId) {
@@ -184,6 +197,10 @@ export class GitHubReleaseManager {
     // Update ZIP File Size Badges
     document.querySelectorAll('[data-gh-zip-size]').forEach(el => {
       el.textContent = release.zipSizeFormatted;
+    });
+
+    document.querySelectorAll('[data-gh-installer-size]').forEach(el => {
+      el.textContent = release.installerSizeFormatted;
     });
 
     // Update Release Notes / Date

@@ -124,6 +124,12 @@ See the [plain-language v2.4.0 release notes](docs/releases/v2.4.0.md) and downl
 
 The per-user installer does not require administrator permission or add Pen 11 to Windows startup. It creates a Start Menu shortcut, offers an optional desktop shortcut, and preserves your settings and logs if you uninstall it.
 
+| Release download | Size | SHA-256 |
+| :--- | :--- | :--- |
+| `Pen.11.exe` / `Pen11-x64.exe` | `26,510,357` bytes (`25.3 MB`) | `989D7E3E9BE10F2A06C1F69F8BAD84D8773D68B844D45367AC961087B82A54F0` |
+| `Pen-11-v2.4.0-Windows.zip` | `26,241,489` bytes (`25.0 MB`) | `723FB9737E971353AF468E8DF9A588404B9FEF23F9F60F0FEDB4E6485F41534F` |
+| `Pen-11-Setup-2.4.0.0.exe` | `28,279,939` bytes (`27.0 MB`) | `1BCCB2193753FE138C2132994F92C1B50DD51662CF718BE09C20D7A1F0D4DB9A` |
+
 ---
 
 ## 📦 Release v2.3.0 (2026-12-19)
