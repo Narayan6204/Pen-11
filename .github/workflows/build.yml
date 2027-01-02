@@ -36,13 +36,31 @@ jobs:
     - name: Verify and Prepare Executable
       run: |
         if (Test-Path "dist\Pen 11.exe") {
-            $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'v2.3.0' }
+            $tag = if ($env:GITHUB_REF_NAME -match '^v') { $env:GITHUB_REF_NAME } else { 'v2.4.0' }
             Copy-Item -Path "dist\Pen 11.exe" -Destination "dist\Pen11-x64.exe" -Force
             Compress-Archive -Path "dist\Pen 11.exe" -DestinationPath "dist\Pen-11-$tag-Windows.zip" -Force
             Write-Host "Build verified successfully. Size: $((Get-Item 'dist\Pen 11.exe').Length) bytes"
         } else {
             Write-Error "dist\Pen 11.exe not found!"
             exit 1
+        }
+
+    - name: Install Inno Setup 6
+      run: choco install innosetup --no-progress -y
+
+    - name: Build per-user installer
+      run: |
+        New-Item -ItemType Directory -Force -Path "dist\installer" | Out-Null
+        $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+        if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler not found: $iscc"
+        }
+        & $iscc "installer\Pen11.iss"
+        if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+        }
+        if (-not (Get-ChildItem "dist\installer\Pen-11-Setup-*.exe" -ErrorAction SilentlyContinue)) {
+            throw "Installer output was not created."
         }
 
     - name: Upload Artifact
@@ -53,13 +71,17 @@ jobs:
           dist/Pen 11.exe
           dist/Pen11-x64.exe
           dist/Pen-11-*-Windows.zip
+          dist/installer/Pen-11-Setup-*.exe
 
     - name: Publish GitHub Release
       if: startsWith(github.ref, 'refs/tags/v')
-      uses: softprops/action-gh-release@v2
+      uses: softprops/action-gh-release@v3
       with:
-        generate_release_notes: true
+        name: Pen 11 ${{ github.ref_name }}
+        body_path: docs/releases/${{ github.ref_name }}.md
+        fail_on_unmatched_files: true
         files: |
           dist/Pen 11.exe
           dist/Pen11-x64.exe
           dist/Pen-11-*-Windows.zip
+          dist/installer/Pen-11-Setup-*.exe

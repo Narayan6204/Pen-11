@@ -1,9 +1,9 @@
 # Pen 11 User Guide
 
 > **Audience:** Everyday users (teachers, presenters, students, designers, and drawing-tablet owners)  
-> **Version:** v2.3.0 (`2026-12-19`)  
+> **Version:** v2.4.0 (`2027-01-02`)  
 > **Platform:** Windows 10 & Windows 11  
-> **Last verified against source:** 2026-12-19 (`main.py`, `storage.py`, `process_manager.py`)  
+> **Last verified against source:** 2027-01-02 (`main.py`, `storage.py`, `process_manager.py`)  
 > **Source of truth:** If a shortcut has been customized in **Settings & Shortcuts...**, your saved bindings override the defaults listed below.  
 > **Looking for developer docs?** See [PEN11_NOTION_GUIDE.md](PEN11_NOTION_GUIDE.md).
 
@@ -28,8 +28,8 @@
 
 **Pen 11** lets you draw, highlight, add clean shapes, and move or resize sketches directly on top of any Windows app—slides, browsers, PDFs, code editors, or video calls.
 
-- **No installation required:** Runs as a portable single file (`Pen 11.exe`).
-- **Doesn't interrupt your work:** By default, Pen 11 stays non-activating so typing, slide navigation, and menus in apps underneath keep working smoothly.
+- **Portable or installed:** Run the standalone `Pen 11.exe`, or install per-user with the Pen 11 setup program. Installation does not add a Windows startup entry.
+- **Doesn't interrupt your work:** Pen 11 normally stays non-activating so typing, slide navigation, and menus in apps underneath keep working. If it detects a supported tablet driver, it can enable Tablet Profile Mode so that driver recognizes Pen 11; an explicit preference to keep this off is respected.
 - **Hidden from screen capture tools where supported:** Floating controls and panels use Windows display exclusion (`WDA_EXCLUDEFROMCAPTURE`) so they stay out of your recordings and screen shares where supported by Windows 10/11.
 - **Saves your preferences automatically:** Colors, brush sizes, default shape, toolbar position, and custom shortcuts persist between launches.
 
@@ -37,7 +37,7 @@
 
 ## 2. Getting Started in 60 Seconds
 
-1. **Launch Pen 11:** Double-click `Pen 11.exe`. The floating toolbar appears on screen and a **Pen 11 icon** appears in the Windows notification area (system tray, near the clock).
+1. **Launch Pen 11:** Double-click the portable `Pen 11.exe`, or open the installed copy from the Start Menu. The floating toolbar appears on screen and a **Pen 11 icon** appears in the Windows notification area (system tray, near the clock).
    - *Tip:* If you accidentally launch Pen 11 a second time, it safely wakes up the running copy instead of opening duplicates.
 2. **Start drawing:** The **Pen** tool is selected automatically—just drag with your mouse or stylus anywhere on screen.
 3. **Switch to clicking apps underneath:** Press **`Ctrl+Shift+2`** (Cursor Mode). Your drawings stay visible on screen while your clicks go straight through to buttons, links, and slides underneath.
@@ -65,7 +65,7 @@ You can reposition the toolbar by dragging the **grip handle at the top** or any
 | **🗑️ Clear Screen** | Wipes all drawings on screen (`Ctrl+Shift+C`). You can bring them back with `Ctrl+Z`. |
 | **`i` Help Button** | Opens the quick-reference instructions & shortcuts panel inside the app. Click `✕` to close. |
 
-> **Compact Pill Mode & v2.3.0 Layout:** When hidden (`Ctrl+Shift+1`), only the grip handle and the `🙈` button remain visible as a compact pill. Cursor Mode (`Ctrl+Shift+2`) is completely disabled while hidden—click `🙈` (or press `Ctrl+Shift+1`, `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, or `Ctrl+Alt+S`) to reopen the canvas. To keep the toolbar slim on high-DPI and small screens, it auto-scales between **Normal**, **Compact**, and **Ultra** density tiers, and Undo lives on **`Ctrl+Z`** rather than a separate toolbar button.
+> **Compact Pill Mode & Adaptive Layout:** When hidden (`Ctrl+Shift+1`), only the grip handle and the `🙈` button remain visible as a compact pill. Cursor Mode (`Ctrl+Shift+2`) is completely disabled while hidden—click `🙈` (or press `Ctrl+Shift+1`, `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, or `Ctrl+Alt+S`) to reopen the canvas. To keep the toolbar slim on high-DPI and small screens, it auto-scales between **Normal**, **Compact**, and **Ultra** density tiers, and Undo lives on **`Ctrl+Z`** rather than a separate toolbar button.
 
 ---
 
@@ -125,16 +125,15 @@ Pen 11 includes native stylus support designed for graphics tablets such as **Ga
 
 - **Pressure sensitivity:** Pressing lightly draws thinner lines; pressing firmly draws thicker lines. Slow, delicate strokes are preserved smoothly.
 - **Flip-to-erase:** Flip your stylus over to its eraser end and Pen 11 automatically switches to the **Eraser**. Flip back to immediately return to your previous tool.
-- **Smart barrel-button handling:** Side barrel buttons won't start stray marks while hovering.
+- **In-process stylus barrel buttons (`Button 1` & `Button 2`):** Pen 11 tracks hover and tip-down barrel buttons directly (`WA_TabletTracking`), so side buttons work instantly without needing OS keyboard shortcuts or blocking other apps:
+  - **Defaults:** **Button 1** holds **Eraser** (`Hold: Eraser (release restores)` — shown as `Eraser (hold)` in the **`i` Help window**) — including releasing mid-stroke cleanly after the tip lifts — and **Button 2** triggers **Undo** (`Tap: Undo`).
+  - **Mouse-emulated fallback:** If your tablet driver sends **Right Click** (`Button 1`) or **Middle / Back / Forward Click** (`Button 2`), those trigger the exact same configured actions.
+  - **Customize anytime:** Open **Tray → Settings & Shortcuts...** to assign either button to `Disabled (Pass Through)`, `Hold: Eraser (release restores)`, `Hold: Highlighter (release restores)`, `Hold: Select / Lasso (release restores)`, `Tap: Toggle Eraser / Previous`, `Tap: Undo`, `Tap: Redo`, `Tap: Toggle Color Palette`, or `Tap: Clear Screen`.
 
-### Why Tablet-Mapped Shortcuts Sometimes Don't Trigger Per-App Profiles
-Most tablet drivers (Gaomon, Wacom, Huion) detect which app you're using by checking the **active foreground window**. Because Pen 11 normally stays non-activating so it won't steal focus from slides or editors, your tablet driver may think you're still in Chrome or PowerPoint and send *that* app's shortcut profile instead of Pen 11's.
-
-**How to fix it:**
-1. Right-click the **Pen 11 tray icon**.
-2. Enable **Tablet Profile Mode (Activate on Draw)** (also available inside **Settings & Shortcuts...**).
-3. In your tablet software, map buttons to Pen 11's shortcuts (for example `Ctrl+1`, `Ctrl+2`, `Ctrl+Z`, or `Ctrl+Shift+2`) under a profile targeting `Pen 11.exe`.
-4. Leave this option **off** if you prefer Pen 11 to never take keyboard focus away from your underlying app.
+### Hybrid Tablet Setup (Recommended for Gaomon M1230 & Express Keys)
+1. **Stylus barrel buttons (`Button 1` / `Button 2`):** Leave mapped to standard Pen/Right Click (`Button 1`) and Middle Click (`Button 2`) in your tablet driver, and pick their Pen 11 actions directly inside **Tray → Settings & Shortcuts...**.
+2. **Tablet Express Keys -> Standalone `F13–F24`:** In your tablet driver, map express keys (or dial shortcuts) to unused **`F13–F24`** keys (for example `F13` for Pen, `F14` for Highlighter, `F15` for Color Palette, `F16` for Whiteboard, `F17` for Cursor Mode), then bind those exact `F13–F24` keys in **Settings & Shortcuts...**. Standalone `F13–F24` require no modifier keys and never clash with browsers, Word, or IDEs.
+3. **Tablet Profile Mode (Activate on Draw):** Most tablet drivers choose a per-app profile by checking the **active foreground window**. Pen 11 automatically detects supported Gaomon, Wacom, and Huion drivers and enables this mode on launch unless you have explicitly turned it off before. You can also change the setting in the tray menu or **Settings & Shortcuts...**. When enabled, Pen 11 stays foreground-active while drawing and using `Undo`/`Redo` or `Select`; Cursor Mode and hiding the canvas end that behavior. Leave it off if you prefer Pen 11 never to take keyboard focus from other apps.
 
 ---
 
@@ -172,6 +171,12 @@ Most tablet drivers (Gaomon, Wacom, Huion) detect which app you're using by chec
 | `Delete` / `Backspace` (Select) | Delete selected strokes |
 | `Esc` (Select) | Cancel current drag/lasso, or clear the selection |
 
+### Stylus Barrel Buttons (Defaults)
+| Stylus Control | Default Action | Notes |
+| :--- | :--- | :--- |
+| **Button 1** (`Right Click`) | **Eraser (hold)** | Works while hovering or mid-stroke; restores previous tool when released |
+| **Button 2** (`Middle / Back / Forward`) | **Undo** | Triggers once per press; customizable in **Settings & Shortcuts...** |
+
 ---
 
 ## 7. Customizing Settings & Shortcuts
@@ -194,8 +199,10 @@ Right-click the **Pen 11 icon in the system tray** for quick toggles, or open **
   Enter executable names separated by commas—for example:  
   `excel.exe, code.exe, photoshop.exe`  
   When one of those apps is active in the foreground, Pen 11 automatically pauses its drawing-scoped shortcuts (`Ctrl+Z`, `Ctrl+P`, `Ctrl+B`, etc.) so they never clash. *(Supports up to 64 `.exe` filenames.)*
+- **Stylus Button 1 & Button 2:**  
+  Pick built-in actions (`Disabled (Pass Through)`, `Hold: Eraser (release restores)`, `Hold: Highlighter (release restores)`, `Hold: Select / Lasso (release restores)`, `Tap: Toggle Eraser / Previous`, `Tap: Undo`, `Tap: Redo`, `Tap: Toggle Color Palette`, or `Tap: Clear Screen`) directly inside Pen 11 without extra OS hotkeys. Changes reflect immediately in the **`i` Help window** under **Stylus**.
 - **Remap any of the 15 shortcuts:**  
-  Type a new combination (using `Ctrl`, `Alt`, `Shift`, or `Win` + a key such as `A–Z`, `0–9`, `F1–F12`, `[`, `]`, `=`, `-`, arrows, or `Space`). Clear a field to **disable** that shortcut.
+  Type a new combination (using `Ctrl`, `Alt`, `Shift`, or `Win` + a key such as `A–Z`, `0–9`, `F1–F24`, `[`, `]`, `=`, `-`, arrows, or `Space`, or **standalone `F13–F24`** with no modifier key for tablet express keys). Clear a field to **disable** that shortcut (`Off` in the Help panel).
   - Each row shows a live status badge: **`Global`**, **`Scoped`**, **`Disabled`**, or **`Conflict (err)`** if another program already owns that shortcut.
   - Pen 11 blocks invalid or duplicate combinations before applying so you can't accidentally break your own controls.
   - Click **Apply** to activate changes immediately (saved to disk right away), or **Reset Defaults** to restore original bindings.
@@ -242,7 +249,7 @@ Attach that file when reporting a bug.
 
 ## 9. Where Pen 11 Stores Files & How to Reset
 
-Pen 11 does not write to the Windows Registry or require an installer.
+Pen 11 can run portably or be installed per-user. The installer registers Pen 11 in Windows Installed apps; the app does not install a background service or add a Windows startup entry.
 
 | Purpose | Path |
 | :--- | :--- |
@@ -250,7 +257,8 @@ Pen 11 does not write to the Windows Registry or require an installer.
 | **Diagnostic & error log** | `%LOCALAPPDATA%\Pen11\pen11.log` (rotates automatically at 256 KB, up to 2 backups) |
 
 - **Reset all settings to defaults:** Quit Pen 11 (`Ctrl+Q`), delete `%APPDATA%\Pen11\settings.json`, and relaunch.
-- **Uninstall:** Quit Pen 11 (`Ctrl+Q`), delete `Pen 11.exe`, and optionally remove the `%APPDATA%\Pen11\` and `%LOCALAPPDATA%\Pen11\` folders.
+- **Uninstall an installed copy:** Quit Pen 11 (`Ctrl+Q`) and use **Windows Settings → Apps → Installed apps**. The app and shortcuts are removed; settings and logs are preserved. Optionally delete `%APPDATA%\Pen11\` and `%LOCALAPPDATA%\Pen11\` to remove them.
+- **Uninstall a portable copy:** Quit Pen 11, delete `Pen 11.exe`, and optionally remove the settings and log folders above.
 
 ---
 

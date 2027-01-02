@@ -25,13 +25,30 @@ _HOTKEY_KEYS = frozenset({
     'HOME', 'END', 'PGUP', 'PGDN', 'DELETE', 'DEL', 'BACKSPACE',
     'ESC', 'ESCAPE', 'TAB', 'ENTER', 'RETURN',
 })
+_FKEY_RE = re.compile(r'^F(?:[1-9]|1[0-9]|2[0-4])$', re.ASCII)
+_EXT_FKEY_RE = re.compile(r'^F(?:1[3-9]|2[0-4])$', re.ASCII)
+
+STYLUS_BARREL_ACTION_OPTIONS = (
+    ('none', 'Disabled (Pass Through)'),
+    ('hold_eraser', 'Hold: Eraser (release restores)'),
+    ('hold_highlighter', 'Hold: Highlighter (release restores)'),
+    ('hold_select', 'Hold: Select / Lasso (release restores)'),
+    ('toggle_eraser', 'Tap: Toggle Eraser / Previous'),
+    ('undo', 'Tap: Undo'),
+    ('redo', 'Tap: Redo'),
+    ('palette', 'Tap: Toggle Color Palette'),
+    ('clear', 'Tap: Clear Screen'),
+)
+VALID_STYLUS_BARREL_ACTIONS = frozenset(k for k, _lbl in STYLUS_BARREL_ACTION_OPTIONS)
 
 
 def _is_valid_hotkey_chord(chord_str: str) -> bool:
-    """Validate that a non-empty hotkey chord parses into >=1 modifier + 1 supported key."""
+    """Validate a hotkey chord (modifier + supported key, or standalone F13-F24)."""
     if not chord_str or len(chord_str) > 32:
         return False
-    ku_full = chord_str.upper()
+    ku_full = chord_str.strip().upper()
+    if _EXT_FKEY_RE.fullmatch(ku_full):
+        return True
     if ku_full.endswith('++') and not ku_full.endswith('+++'):
         prefix = chord_str[:-2]
         parts = [p.strip() for p in prefix.split('+')] + ['+'] if prefix else []
@@ -52,7 +69,7 @@ def _is_valid_hotkey_chord(chord_str: str) -> bool:
         return True
     if len(ku) == 1 and (('A' <= ku <= 'Z') or ('0' <= ku <= '9')):
         return True
-    if ku.startswith('F') and ku[1:].isdigit() and 1 <= int(ku[1:]) <= 12:
+    if _FKEY_RE.fullmatch(ku):
         return True
     return False
 _EXE_NAME_RE = re.compile(r'^[A-Za-z0-9._ -]{1,80}\.exe$', re.IGNORECASE)
@@ -91,6 +108,9 @@ DEFAULTS = {
     'scale_stroke_width': False,
     'global_tool_hotkeys': True,
     'tablet_foreground_mode': False,
+    'tablet_foreground_mode_explicit': False,
+    'stylus_button1_action': 'hold_eraser',
+    'stylus_button2_action': 'undo',
     'hotkey_bindings': dict(DEFAULT_HOTKEY_BINDINGS),
     'hotkey_excluded_apps': [],
     'hotkey_schema': 2,
@@ -166,8 +186,10 @@ class SettingsManager:
             return value if value in VALID_SHAPES else default
         if key == 'hotkey_schema':
             return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else default
-        if key in ('scale_stroke_width', 'global_tool_hotkeys', 'tablet_foreground_mode'):
+        if key in ('scale_stroke_width', 'global_tool_hotkeys', 'tablet_foreground_mode', 'tablet_foreground_mode_explicit'):
             return value if isinstance(value, bool) else default
+        if key in ('stylus_button1_action', 'stylus_button2_action'):
+            return value.strip().lower() if isinstance(value, str) and value.strip().lower() in VALID_STYLUS_BARREL_ACTIONS else default
         if key == 'hotkey_bindings':
             out = dict(DEFAULT_HOTKEY_BINDINGS)
             if isinstance(value, dict):

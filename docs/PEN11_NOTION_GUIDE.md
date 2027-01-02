@@ -3,7 +3,7 @@
 > **Purpose:** A Notion-ready reference for remembering what Pen 11 does, how the
 > pieces work together, and where to make changes when adding a feature.
 >
-> **Last verified:** 2026-12-19 (`v2.3.0`)
+> **Last verified:** 2027-01-02 (`v2.4.0`)
 >
 > **Primary runtime:** Windows 10/11, Python 3.11+, PyQt6
 >
@@ -97,8 +97,12 @@ The most important rule for future work is:
   dynamic VK resolution.
 - Single primary-display overlay (`QApplication.primaryScreen()`) tracking
   `primaryScreenChanged` and `geometryChanged` for single-display & screen-mirroring setups.
-- Native Windows Ink (`tabletEvent()`) with stylus eraser-end flipping and optional
-  **Tablet Profile Mode (`tablet_foreground_mode`)** so tablet drivers match `Pen 11.exe`.
+- Native Windows Ink (`tabletEvent()`) with `WA_TabletTracking(True)` hover barrel-button
+  handling (`Button 1`/`Button 2`, mouse fallback, deferred tip-down restore), stylus
+  eraser-end flipping, and optional **Tablet Profile Mode (`tablet_foreground_mode`)**
+  preserving activation across draw, Undo/Redo, and Select actions for `Pen 11.exe` profiles.
+- Standalone `F13–F24` virtual-key support (`0x7C–0x87`) alongside modifier + `F1–F24`
+  hotkeys in `storage.py` and `parse_hotkey_string()`.
 - Sparse `256x256` HiDPI `TileCache` (`0 MB` idle allocation, `O(dirty tiles)` rebaking)
   plus `128x128` spatial hash (`GRID_CELL = 128`) with `O(1)` front-eviction at
   `MAX_STROKES = 50000` (`_spatial_evict_front`).
@@ -120,7 +124,9 @@ The most important rule for future work is:
 - User settings are stored at `%APPDATA%\Pen11\settings.json`.
 - Settings are validated and written through a temporary file followed by an atomic
   replace.
-- The app is packaged as a portable PyInstaller executable.
+- The app is packaged as a portable PyInstaller executable and an optional per-user
+  Inno Setup installer (`installer\Pen11.iss`); the installer preserves user settings
+  and logs on uninstall.
 - `Pen 11.spec` defines the executable build.
 
 ---
@@ -311,7 +317,8 @@ Owns the tray icon and context menu (visibility, cursor mode, clear screen,
   (Always Global, Canvas Open, Scoped), Safe Mode (`global_tool_hotkeys=False`),
   300 ms foreground polling for `hotkey_excluded_apps` and keyboard layout (`HKL`)
   changes, `probe_conflict()`, and `WM_WTSSESSION_CHANGE` / `TaskbarCreated` recovery.
-- `SettingsAndShortcutsDialog` provides live editing, validation, conflict probing,
+- `SettingsAndShortcutsDialog` provides live editing (`F1–F24`, including standalone
+  `F13–F24`), Stylus Button 1 & Button 2 barrel action selectors, conflict probing,
   Safe Mode, Tablet Profile Mode, stroke-width scaling, and excluded `.exe` management.
 
 #### `MainAppCoordinator`
@@ -383,7 +390,9 @@ and quits `QApplication` (with `cleanup_app_exit` registered via `atexit`).
 | `scale_stroke_width` | `false` | Boolean |
 | `global_tool_hotkeys` | `true` | Boolean (`false` = Safe Mode) |
 | `tablet_foreground_mode` | `false` | Boolean (`true` = Activate on Draw) |
-| `hotkey_bindings` | `DEFAULT_HOTKEY_BINDINGS` | Dict of 15 action IDs → validated chord or `""` |
+| `stylus_button1_action` | `'hold_eraser'` | One of `VALID_STYLUS_BARREL_ACTIONS` (`none`, `hold_eraser`, `hold_highlighter`, `hold_select`, `toggle_eraser`, `undo`, `redo`, `palette`, `clear`) |
+| `stylus_button2_action` | `'undo'` | One of `VALID_STYLUS_BARREL_ACTIONS` (`none`, `hold_eraser`, `hold_highlighter`, `hold_select`, `toggle_eraser`, `undo`, `redo`, `palette`, `clear`) |
+| `hotkey_bindings` | `DEFAULT_HOTKEY_BINDINGS` | Dict of 15 action IDs → validated chord (incl. standalone `F13–F24`) or `""` |
 | `hotkey_excluded_apps` | `[]` | List of up to 64 lowercase `.exe` filenames |
 | `hotkey_schema` | `2` | Integer `>= 1` (v1→v2 migrates legacy `Ctrl+Shift+1`/`2`) |
 | `toolbar_x`, `toolbar_y` | `null` | Integer coordinate (`-32768..32768`) or `null` |

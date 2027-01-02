@@ -73,7 +73,11 @@ if __name__ == "__main__":
         sys.__excepthook__(exc_type, exc_value, exc_tb)
     sys.excepthook = _early_excepthook
 
-from storage import SettingsManager, DEFAULT_HOTKEY_BINDINGS
+from storage import (
+    SettingsManager, DEFAULT_HOTKEY_BINDINGS,
+    _FKEY_RE, _EXT_FKEY_RE,
+    STYLUS_BARREL_ACTION_OPTIONS, VALID_STYLUS_BARREL_ACTIONS,
+)
 from process_manager import SingleInstanceGuard
 
 # ── Windows 11 Optimization (Hardware & Process) ──
@@ -177,7 +181,8 @@ if sys.platform == "win32":
 from PyQt6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QLabel, QGridLayout, QSystemTrayIcon, QMenu, QFrame,
-    QMessageBox, QScrollArea, QDialog, QCheckBox, QLineEdit
+    QMessageBox, QScrollArea, QDialog, QCheckBox, QLineEdit, QComboBox,
+    QPlainTextEdit,
 )
 from PyQt6.QtCore import (
     Qt, QPoint, QRect, QRectF, pyqtSignal, QObject, QTimer, QPointF,
@@ -186,7 +191,7 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import (
     QPainter, QPen, QColor, QPainterPath, QPainterPathStroker, QPixmap,
-    QIcon, QCursor, QFont, QTransform, QPolygonF, QRadialGradient
+    QIcon, QCursor, QFont, QTransform, QPolygonF, QRadialGradient, QMouseEvent
 )
 
 # ── Windows API constants for click-through, non-activating UI, and Z-order ──
@@ -303,6 +308,12 @@ _kernel32.QueryFullProcessImageNameW.argtypes = [
     wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)
 ]
 _kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+_kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+_kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+_kernel32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+_kernel32.Process32FirstW.restype = wintypes.BOOL
+_kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+_kernel32.Process32NextW.restype = wintypes.BOOL
 if _advapi32 is not None:
     try:
         _advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
@@ -325,6 +336,9 @@ except Exception:
 
 WM_HOTKEY = 0x0312
 WM_LBUTTONDOWN = 0x0201
+WM_RBUTTONDOWN = 0x0204
+WM_MBUTTONDOWN = 0x0207
+WM_XBUTTONDOWN = 0x020B
 WM_POINTERDOWN = 0x0246
 MOD_ALT = 0x0001
 MOD_CONTROL = 0x0002
@@ -542,6 +556,55 @@ def _is_process_elevated(pid=None):
             _kernel32.CloseHandle(token)
         if proc_handle and owns_proc:
             _kernel32.CloseHandle(proc_handle)
+
+
+_TABLET_DRIVER_EXES = frozenset({
+    "gaomontablet.exe", "tabletdriver.exe", "tabletserver.exe",
+    "wacom_tablet.exe", "wacom_tabletuser.exe", "wacomdesktopcenter.exe",
+    "huiontablet.exe", "huiontabletdriver.exe", "huionserver.exe",
+    "pentablet.exe", "pentabletdriver.exe", "xp-pen.exe", "xppentablet.exe",
+    "otd.daemon.exe", "opentabletdriver.daemon.exe", "veikk.exe", "ugee.exe",
+})
+
+
+def _has_running_tablet_driver():
+    """Return True if a known Windows pen tablet driver process is currently running."""
+    if sys.platform != "win32":
+        return False
+    TH32CS_SNAPPROCESS = 0x00000002
+
+    class _PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", ctypes.c_wchar * 260),
+        ]
+
+    snap = None
+    try:
+        snap = _kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+        if not snap or snap == ctypes.c_void_p(-1).value:
+            return False
+        pe = _PROCESSENTRY32W()
+        pe.dwSize = ctypes.sizeof(_PROCESSENTRY32W)
+        ok = _kernel32.Process32FirstW(snap, ctypes.byref(pe))
+        while ok:
+            if pe.szExeFile.lower() in _TABLET_DRIVER_EXES:
+                return True
+            ok = _kernel32.Process32NextW(snap, ctypes.byref(pe))
+    except Exception:
+        return False
+    finally:
+        if snap and snap != ctypes.c_void_p(-1).value:
+            _kernel32.CloseHandle(snap)
+    return False
 
 
 _SYSTEM_EXES = frozenset({
@@ -1778,6 +1841,19 @@ class OverlayWindow(QMainWindow):
         self._tablet_active = False     # True while stylus is in contact
         self._pre_eraser_mode = None    # Tool mode before eraser-end auto-switch
         self._from_tablet_eraser = False
+        self._stylus_button1_action = 'hold_eraser'
+        self._stylus_button2_action = 'undo'
+        self._tablet_slot_down = {1: False, 2: False}
+        self._mouse_slot_down = {1: False, 2: False}
+        self._active_barrel_hold = None
+        self._pre_barrel_mode = None
+        self._from_barrel_button = False
+        self._pending_barrel_restore = False
+        self._tablet_in_eraser = False
+        self._barrel_toggle_prev = ToolMode.PEN
+        self._mouse_barrel_drag_start = None
+        self._mouse_barrel_dragging = False
+        self._input_diag_callback = None
         self._cursor_cache = OrderedDict()
 
         # Select state
@@ -1845,6 +1921,7 @@ class OverlayWindow(QMainWindow):
         self.signals.toggle_scale_stroke_width.connect(self.set_scale_stroke_width)
         self.signals.toggle_tablet_foreground_mode.connect(self.set_tablet_foreground_mode)
 
+        self.setWindowTitle("Pen 11")
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint |
             Qt.WindowType.WindowStaysOnTopHint |
@@ -1853,6 +1930,7 @@ class OverlayWindow(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setTabletTracking(True)
 
         # Single primary monitor geometry (multi-monitor spanning removed for simplicity & reliability)
         primary_rect = _safe_screen_rect(available=False)
@@ -2047,6 +2125,38 @@ class OverlayWindow(QMainWindow):
         if callable(getattr(self, '_z_order_callback', None)):
             QTimer.singleShot(0, self._z_order_callback)
 
+    def _should_preserve_tablet_foreground(self):
+        """Return True when Tablet Profile Mode should keep overlay activatable."""
+        return bool(self.tablet_foreground_mode and self.ink_visible and self.mode != ToolMode.CURSOR)
+
+    def _activate_for_tablet_profile(self):
+        """Make overlay activatable and request foreground so tablet drivers match Pen 11.exe."""
+        if not self._should_preserve_tablet_foreground():
+            return
+        self._capture_external_foreground()
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        _apply_win32_exstyle(self, remove_flags=WS_EX_NOACTIVATE)
+        if sys.platform == "win32" and os.environ.get("QT_QPA_PLATFORM") != "offscreen" and self.isVisible():
+            hwnd = _valid_hwnd(self)
+            if hwnd:
+                try:
+                    ok = bool(_user32.SetForegroundWindow(hwnd))
+                    if not ok:
+                        _logger.debug(
+                            "SetForegroundWindow(%s) denied (fg=%s)",
+                            hwnd,
+                            _user32.GetForegroundWindow(),
+                        )
+                except Exception as exc:
+                    _logger.debug("SetForegroundWindow(%s) error: %s", hwnd, exc)
+            self.activateWindow()
+        if callable(getattr(self, '_z_order_callback', None)):
+            QTimer.singleShot(0, self._z_order_callback)
+
+    def _restore_noactivate_if_needed(self):
+        if not self._should_preserve_tablet_foreground():
+            self._restore_foreground_and_noactivate()
+
     def _restore_foreground_and_noactivate(self):
         """Re-apply non-activating Win32 style and return keyboard focus to the previous app."""
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -2086,6 +2196,11 @@ class OverlayWindow(QMainWindow):
                 is_activate_btn = (
                     msg.message == WM_POINTERACTIVATE
                     or trigger_msg in (WM_LBUTTONDOWN, WM_POINTERDOWN)
+                    or (
+                        self.tablet_foreground_mode
+                        and self.mode != ToolMode.CURSOR
+                        and trigger_msg in (WM_RBUTTONDOWN, WM_MBUTTONDOWN, WM_XBUTTONDOWN)
+                    )
                 )
                 allow_activate = (
                     self.ink_visible
@@ -2102,9 +2217,7 @@ class OverlayWindow(QMainWindow):
                     target.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
                     hwnd = _valid_hwnd(target)
                     if hwnd:
-                        ex = _GetWindowLong(hwnd, GWL_EXSTYLE)
-                        if ex & WS_EX_NOACTIVATE:
-                            _SetWindowLong(hwnd, GWL_EXSTYLE, ex & ~WS_EX_NOACTIVATE)
+                        _apply_win32_exstyle(target, remove_flags=WS_EX_NOACTIVATE)
                     if callable(getattr(self, '_z_order_callback', None)):
                         QTimer.singleShot(0, self._z_order_callback)
                     return True, (PA_ACTIVATE if msg.message == WM_POINTERACTIVATE else MA_ACTIVATE)
@@ -2477,6 +2590,8 @@ class OverlayWindow(QMainWindow):
         self.drawing = False
         self._tablet_active = False
         self._tablet_pressure = 1.0
+        self._reset_barrel_latches()
+        self._restore_barrel_and_eraser_modes()
 
     def _gc_safe_disable(self):
         pass
@@ -2553,12 +2668,35 @@ class OverlayWindow(QMainWindow):
     def set_scale_stroke_width(self, enabled):
         self.scale_stroke_width = bool(enabled)
 
-    def set_tablet_foreground_mode(self, enabled):
+    def set_tablet_foreground_mode(self, enabled, activate=True):
         self.tablet_foreground_mode = bool(enabled)
-        if not self.tablet_foreground_mode and self.mode != ToolMode.SELECT:
-            self._restore_foreground_and_noactivate()
+        if not self.tablet_foreground_mode and (self.mode != ToolMode.SELECT or not self.selected_path_indices):
+            if activate:
+                self._restore_foreground_and_noactivate()
+            else:
+                self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                _apply_win32_exstyle(self, add_flags=WS_EX_NOACTIVATE)
         elif self.tablet_foreground_mode and self.ink_visible and self.mode != ToolMode.CURSOR:
-            _apply_win32_exstyle(self, remove_flags=WS_EX_NOACTIVATE)
+            if activate:
+                self._activate_for_tablet_profile()
+            else:
+                self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                _apply_win32_exstyle(self, remove_flags=WS_EX_NOACTIVATE)
+
+    def set_stylus_button_actions(self, btn1_action, btn2_action):
+        """Configure in-process actions for stylus barrel Button 1 and Button 2."""
+        a1 = btn1_action.strip().lower() if isinstance(btn1_action, str) else 'hold_eraser'
+        a2 = btn2_action.strip().lower() if isinstance(btn2_action, str) else 'undo'
+        self._stylus_button1_action = a1 if a1 in VALID_STYLUS_BARREL_ACTIONS else 'hold_eraser'
+        self._stylus_button2_action = a2 if a2 in VALID_STYLUS_BARREL_ACTIONS else 'undo'
+        held = getattr(self, '_active_barrel_hold', None)
+        if held in (1, 2):
+            active_action = self._stylus_button1_action if held == 1 else self._stylus_button2_action
+            if self._BARREL_HOLD_MODES.get(active_action) != self.mode:
+                if self._is_busy_interacting():
+                    self._pending_barrel_restore = True
+                else:
+                    self._restore_barrel_hold_mode()
 
     def set_pen_size(self, size):
         self.pen_size = max(1, min(30, int(size)))
@@ -2738,10 +2876,22 @@ class OverlayWindow(QMainWindow):
         self._wheel_size_accum = 0
         if not getattr(self, '_from_tablet_eraser', False):
             self._pre_eraser_mode = None
+            if not getattr(self, '_from_barrel_button', False):
+                self._pre_barrel_mode = None
+                self._active_barrel_hold = None
+                self._pending_barrel_restore = False
+                self._mouse_barrel_drag_start = None
+                self._mouse_barrel_dragging = False
 
         # Rule 2: Block cursor mode when canvas is hidden
         if not self.ink_visible and new_mode == ToolMode.CURSOR:
             return
+
+        if new_mode == ToolMode.CURSOR:
+            self._reset_barrel_latches()
+            self._pre_barrel_mode = None
+            self._active_barrel_hold = None
+            self._pending_barrel_restore = False
 
         if self.mode == ToolMode.SELECT and new_mode != ToolMode.SELECT:
             had_selection = list(self.selected_path_indices)
@@ -2791,6 +2941,14 @@ class OverlayWindow(QMainWindow):
             if self.paths:
                 self._rebake_cache(exclude_indices=self.selected_path_indices or None)
         self.set_click_through(new_mode == ToolMode.CURSOR or not self.ink_visible)
+        if (
+            self.tablet_foreground_mode
+            and self.ink_visible
+            and new_mode != ToolMode.CURSOR
+            and not getattr(self, '_from_barrel_button', False)
+            and not getattr(self, '_from_tablet_eraser', False)
+        ):
+            self._activate_for_tablet_profile()
         self._update_cursor()
         if unhiding:
             self.signals.visibility_changed.emit(True)
@@ -2878,6 +3036,8 @@ class OverlayWindow(QMainWindow):
             else:
                 _set_idle_power_mode(False)
                 self.set_click_through(False)
+                if self._should_preserve_tablet_foreground():
+                    self._activate_for_tablet_profile()
         else:
             _set_idle_power_mode(not self.ink_visible or self.mode == ToolMode.CURSOR)
             self.set_click_through(not self.ink_visible or self.mode == ToolMode.CURSOR)
@@ -2898,6 +3058,11 @@ class OverlayWindow(QMainWindow):
         while QApplication.overrideCursor() is not None:
             QApplication.restoreOverrideCursor()
         self._restore_timer.stop()
+        if self.ink_visible:
+            self._finish_erase_action()
+        restore_mode = None
+        if self.ink_visible:
+            restore_mode = self._pre_barrel_mode if self._pre_barrel_mode is not None else self._pre_eraser_mode
         self.drawing = False
         self._tablet_active = False
         self._tablet_pressure = 1.0
@@ -2908,6 +3073,10 @@ class OverlayWindow(QMainWindow):
         self._live_segs = []
         self._live_last_mid = None
         self._pre_eraser_mode = None
+        self._pre_barrel_mode = None
+        self._active_barrel_hold = None
+        self._pending_barrel_restore = False
+        self._reset_barrel_latches()
         self._wheel_size_accum = 0
         self.ink_visible = not self.ink_visible
         if not self.ink_visible:
@@ -2915,6 +3084,10 @@ class OverlayWindow(QMainWindow):
             if self.mode == ToolMode.SELECT and self.selected_path_indices:
                 self.selected_path_indices.clear()
                 self._recalculate_master_obb()
+            if restore_mode is not None and restore_mode != self.mode and restore_mode != ToolMode.CURSOR:
+                self.mode = restore_mode
+                self._update_cursor()
+                self._emit_mode_sync_signal(restore_mode)
             self._restore_foreground_and_noactivate()
             self._release_live_buffer()
             self.canvas_cache.clear()
@@ -2930,6 +3103,8 @@ class OverlayWindow(QMainWindow):
             if self.paths:
                 self._rebake_cache(exclude_indices=self.selected_path_indices or None)
         self.set_click_through(not self.ink_visible or self.mode == ToolMode.CURSOR)
+        if self.ink_visible and self.tablet_foreground_mode and self.mode != ToolMode.CURSOR:
+            self._activate_for_tablet_profile()
         if self.ink_visible and callable(getattr(self, '_z_order_callback', None)):
             self._z_order_callback()
         self.signals.visibility_changed.emit(self.ink_visible)
@@ -3789,9 +3964,11 @@ class OverlayWindow(QMainWindow):
         self._has_been_shown = True
         _sync_native_hwnd_props(self)
         add_flags = WS_EX_LAYERED | (WS_EX_TRANSPARENT if self.is_click_through else 0)
+        remove_flags = 0 if self.is_click_through else WS_EX_TRANSPARENT
         if self.is_click_through or (not self.tablet_foreground_mode and self.mode != ToolMode.SELECT):
             add_flags |= WS_EX_NOACTIVATE
-        remove_flags = 0 if self.is_click_through else WS_EX_TRANSPARENT
+        elif self.tablet_foreground_mode:
+            remove_flags |= WS_EX_NOACTIVATE
         _apply_win32_exstyle(self, add_flags=add_flags, remove_flags=remove_flags, insert_after=HWND_TOPMOST)
         if callable(getattr(self, '_panel_owner_callback', None)):
             self._panel_owner_callback()
@@ -3878,7 +4055,179 @@ class OverlayWindow(QMainWindow):
 
     # ── Tablet & Mouse events ──
 
-    def _finish_tablet_active_interaction(self, source_event=None):
+    _BARREL_SLOT1_MASK = Qt.MouseButton.RightButton
+    _BARREL_SLOT2_MASK = (
+        Qt.MouseButton.MiddleButton
+        | Qt.MouseButton.BackButton
+        | Qt.MouseButton.ForwardButton
+    )
+    _BARREL_ALL_MASK = _BARREL_SLOT1_MASK | _BARREL_SLOT2_MASK
+    _BARREL_CONTACT_MIN_PRESSURE = 0.04
+    _BARREL_HOLD_MODES = {
+        'hold_eraser': ToolMode.ERASER,
+        'hold_highlighter': ToolMode.HIGHLIGHTER,
+        'hold_select': ToolMode.SELECT,
+    }
+
+    @classmethod
+    def _barrel_slot_for_button(cls, btn):
+        if btn == Qt.MouseButton.RightButton:
+            return 1
+        if btn in (Qt.MouseButton.MiddleButton, Qt.MouseButton.BackButton, Qt.MouseButton.ForwardButton):
+            return 2
+        return None
+
+    def _reset_barrel_latches(self, include_eraser=True):
+        self._tablet_slot_down = {1: False, 2: False}
+        self._mouse_slot_down = {1: False, 2: False}
+        self._mouse_barrel_drag_start = None
+        self._mouse_barrel_dragging = False
+        if include_eraser:
+            self._tablet_in_eraser = False
+
+    def _is_busy_interacting(self):
+        return bool(
+            self.drawing
+            or getattr(self, '_tablet_active', False)
+            or self.is_lassoing
+            or self.selection_action in ('drag', 'rotate', 'scale')
+        )
+
+    def _trigger_barrel_slot_press(self, slot):
+        action = self._stylus_button1_action if slot == 1 else self._stylus_button2_action
+        if action == 'none' or not self.ink_visible or self.is_click_through:
+            return False
+        if self._is_busy_interacting():
+            return False
+        target_hold = self._BARREL_HOLD_MODES.get(action)
+        if target_hold is not None:
+            if getattr(self, '_tablet_in_eraser', False):
+                return False
+            if self._pre_barrel_mode is None:
+                self._pre_barrel_mode = self.mode
+            self._active_barrel_hold = slot
+            self._pending_barrel_restore = False
+            if self.mode != target_hold:
+                self._from_barrel_button = True
+                try:
+                    self.set_mode(target_hold)
+                finally:
+                    self._from_barrel_button = False
+                self._emit_mode_sync_signal(target_hold)
+            return True
+        if action == 'toggle_eraser':
+            if getattr(self, '_tablet_in_eraser', False):
+                return False
+            self._pre_barrel_mode = None
+            self._active_barrel_hold = None
+            self._pending_barrel_restore = False
+            if self.mode == ToolMode.ERASER:
+                next_mode = getattr(self, '_barrel_toggle_prev', ToolMode.PEN)
+                if next_mode in (ToolMode.ERASER, ToolMode.CURSOR):
+                    next_mode = ToolMode.PEN
+            else:
+                self._barrel_toggle_prev = self.mode
+                next_mode = ToolMode.ERASER
+            self.set_mode(next_mode)
+            self._emit_mode_sync_signal(next_mode)
+        elif action == 'undo':
+            self.undo()
+        elif action == 'redo':
+            self.redo()
+        elif action == 'palette':
+            self.signals.toggle_color_palette.emit()
+        elif action == 'clear':
+            self.clear_screen()
+        return True
+
+    def _trigger_barrel_slot_release(self, slot):
+        if self._active_barrel_hold != slot or self._pre_barrel_mode is None:
+            return
+        if self._is_busy_interacting():
+            self._pending_barrel_restore = True
+            self._active_barrel_hold = None
+            return
+        self._restore_barrel_hold_mode()
+
+    def _restore_barrel_hold_mode(self):
+        if getattr(self, '_tablet_in_eraser', False) and self._pre_eraser_mode is not None:
+            if self._pre_barrel_mode is not None:
+                self._pre_eraser_mode = self._pre_barrel_mode
+            self._pre_barrel_mode = None
+            self._active_barrel_hold = None
+            self._pending_barrel_restore = False
+            return
+        restore_mode = self._pre_barrel_mode
+        self._pre_barrel_mode = None
+        self._active_barrel_hold = None
+        self._pending_barrel_restore = False
+        if (
+            restore_mode is not None
+            and restore_mode != ToolMode.CURSOR
+            and self.ink_visible
+            and self.mode != ToolMode.CURSOR
+            and not self._is_busy_interacting()
+            and self.mode != restore_mode
+        ):
+            self._from_barrel_button = True
+            try:
+                self.set_mode(restore_mode)
+            finally:
+                self._from_barrel_button = False
+            self._emit_mode_sync_signal(restore_mode)
+
+    def _flush_pending_barrel_restore(self):
+        if getattr(self, '_pending_barrel_restore', False) and not self._is_busy_interacting():
+            self._restore_barrel_hold_mode()
+
+    def _restore_barrel_and_eraser_modes(self):
+        """Restore temporary barrel/eraser mode swaps safely after interruption."""
+        self._active_barrel_hold = None
+        self._pending_barrel_restore = False
+        restore_eraser = self._pre_eraser_mode
+        self._pre_eraser_mode = None
+        restore_barrel = self._pre_barrel_mode
+        self._pre_barrel_mode = None
+        final_mode = restore_barrel if restore_barrel is not None else restore_eraser
+        if (
+            final_mode is not None
+            and final_mode != ToolMode.CURSOR
+            and self.ink_visible
+            and self.mode != ToolMode.CURSOR
+            and not self._is_busy_interacting()
+            and self.mode != final_mode
+        ):
+            self._from_barrel_button = True
+            try:
+                self.set_mode(final_mode)
+            finally:
+                self._from_barrel_button = False
+            self._emit_mode_sync_signal(final_mode)
+
+    def _sync_tablet_barrel_state(self, effective_buttons):
+        s1_now = (self._stylus_button1_action != 'none') and bool(effective_buttons & self._BARREL_SLOT1_MASK)
+        s2_now = (self._stylus_button2_action != 'none') and bool(effective_buttons & self._BARREL_SLOT2_MASK)
+        released = []
+        pressed = []
+        if self._tablet_slot_down[1] and not s1_now:
+            self._tablet_slot_down[1] = False
+            released.append(1)
+        if self._tablet_slot_down[2] and not s2_now:
+            self._tablet_slot_down[2] = False
+            released.append(2)
+        if s1_now and not self._tablet_slot_down[1]:
+            self._tablet_slot_down[1] = True
+            pressed.append(1)
+        if s2_now and not self._tablet_slot_down[2]:
+            self._tablet_slot_down[2] = True
+            pressed.append(2)
+        for slot in released:
+            self._trigger_barrel_slot_release(slot)
+        for slot in pressed:
+            self._trigger_barrel_slot_press(slot)
+        return bool(released or pressed or s1_now or s2_now)
+
+    def _finish_tablet_active_interaction(self, source_event=None, restore_modes=False):
         """Commit any active stroke, erase, lasso, or selection transform at the last valid point."""
         mods = source_event.modifiers() if source_event is not None else Qt.KeyboardModifier.NoModifier
         last_pos = (
@@ -3921,33 +4270,23 @@ class OverlayWindow(QMainWindow):
         ):
             self.mouseReleaseEvent(_SynthReleaseEvent(QPointF(last_pos), mods))
 
-        if getattr(self, '_pre_eraser_mode', None) is not None and not self.drawing:
-            restore_mode = self._pre_eraser_mode
-            self._pre_eraser_mode = None
-            self.set_mode(restore_mode)
-            self._emit_mode_sync_signal(restore_mode)
+        self._tablet_active = False
+        self._tablet_pressure = 1.0
+        if restore_modes:
+            self._restore_barrel_and_eraser_modes()
+        else:
+            self._flush_pending_barrel_restore()
 
     def tabletEvent(self, event):
-        """Handle pen tablet input with pressure sensitivity and eraser-end detection.
-        Accepts the event to prevent Qt from also firing synthetic mouse events."""
+        """Handle pen tablet input, stylus barrel buttons, pressure, and eraser-end detection.
+        Accepts handled events to prevent Qt from synthesizing duplicate mouse events."""
         if not self.ink_visible or self.is_click_through:
             event.ignore()
             return
 
         evt_type = event.type()
 
-        # Ignore barrel buttons (Right/Middle/XButtons) unless already mid-stroke on stylus tip
-        barrel_mask = (
-            Qt.MouseButton.RightButton
-            | Qt.MouseButton.MiddleButton
-            | Qt.MouseButton.BackButton
-            | Qt.MouseButton.ForwardButton
-        )
-        if (event.buttons() & barrel_mask) and not self._tablet_active:
-            event.ignore()
-            return
-
-        # Clear latch and commit any active stroke/selection on proximity exit so drawing never sticks
+        # Clear latch and commit any active stroke/selection/barrel swap on proximity exit
         if evt_type == QEvent.Type.TabletLeaveProximity:
             if (
                 self.drawing
@@ -3955,10 +4294,12 @@ class OverlayWindow(QMainWindow):
                 or self.is_lassoing
                 or self.selection_action in ('drag', 'rotate', 'scale')
                 or getattr(self, '_pre_eraser_mode', None) is not None
+                or getattr(self, '_pre_barrel_mode', None) is not None
             ):
-                self._finish_tablet_active_interaction(event)
+                self._finish_tablet_active_interaction(event, restore_modes=True)
             self._tablet_active = False
             self._tablet_pressure = 1.0
+            self._reset_barrel_latches()
             event.accept()
             return
 
@@ -3966,12 +4307,14 @@ class OverlayWindow(QMainWindow):
             event.ignore()
             return
 
-        # Eraser-end auto-switch: flip stylus → eraser, flip back → restore previous tool & sync toolbar
+        # Eraser-end auto-switch: flip stylus -> eraser, flip back -> restore previous tool & sync toolbar
+        is_eraser = False
         try:
             pointer_type = event.pointerType()
             pointer_name = getattr(pointer_type, 'name', None)
             pointer_val = getattr(pointer_type, 'value', pointer_type)
             is_eraser = (pointer_name == 'Eraser' or pointer_val == 8)
+            self._tablet_in_eraser = bool(is_eraser)
             if is_eraser:
                 if self.mode != ToolMode.ERASER and not self.drawing:
                     self._pre_eraser_mode = self.mode
@@ -3981,33 +4324,135 @@ class OverlayWindow(QMainWindow):
                     finally:
                         self._from_tablet_eraser = False
                     self._emit_mode_sync_signal(ToolMode.ERASER)
+                elif self._pre_eraser_mode is None and self._pre_barrel_mode is not None and self.mode == ToolMode.ERASER:
+                    self._pre_eraser_mode = self.mode
             elif self._pre_eraser_mode is not None and not self.drawing:
                 restore_mode = self._pre_eraser_mode
                 self._pre_eraser_mode = None
-                self.set_mode(restore_mode)
+                self._from_tablet_eraser = bool(self._pre_barrel_mode is not None)
+                try:
+                    self.set_mode(restore_mode)
+                finally:
+                    self._from_tablet_eraser = False
                 self._emit_mode_sync_signal(restore_mode)
         except Exception as exc:
             if not self._tablet_err_logged:
                 self._tablet_err_logged = True
                 _logger.debug("Tablet pointerType inspection unavailable: %s", exc)
 
+        cur_buttons = event.buttons()
+        evt_btn = event.button()
+        if evt_type == QEvent.Type.TabletPress:
+            effective_buttons = cur_buttons | (evt_btn & self._BARREL_ALL_MASK)
+        elif evt_type == QEvent.Type.TabletRelease:
+            effective_buttons = cur_buttons & ~evt_btn
+        else:
+            effective_buttons = cur_buttons
+
+        barrel_handled = self._sync_tablet_barrel_state(effective_buttons)
+        is_unhandled_hover_barrel = (
+            not barrel_handled
+            and not self._tablet_active
+            and (
+                bool(effective_buttons & self._BARREL_ALL_MASK)
+                or (evt_type == QEvent.Type.TabletRelease and self._barrel_slot_for_button(evt_btn) is not None)
+            )
+        )
+        if is_unhandled_hover_barrel:
+            event.ignore()
+            return
+
         raw_p = float(event.pressure())
-        safe_p = raw_p if math.isfinite(raw_p) else 1.0
+        safe_p = raw_p if math.isfinite(raw_p) else (1.0 if self._tablet_active else 0.0)
+
+        diag_cb = getattr(self, '_input_diag_callback', None)
+        if diag_cb is not None:
+            try:
+                tname = getattr(evt_type, 'name', str(evt_type))
+                bname = getattr(evt_btn, 'name', str(evt_btn))
+                bs_val = int(getattr(cur_buttons, 'value', cur_buttons))
+                diag_cb(
+                    f"TAB {tname} ptr={'E' if is_eraser else 'P'} btn={bname} "
+                    f"btns={bs_val:#x} p={safe_p:.2f} mode={self.mode} "
+                    f"active={int(self._tablet_active)} hold={self._active_barrel_hold}"
+                )
+            except Exception:
+                pass
 
         if evt_type == QEvent.Type.TabletPress:
+            barrel_slot = self._barrel_slot_for_button(evt_btn)
+            slot_action = (
+                (self._stylus_button1_action if barrel_slot == 1 else self._stylus_button2_action)
+                if barrel_slot is not None else 'none'
+            )
+            # Windows Ink sets POINTER_FLAG_SECONDBUTTON (RightButton) without LeftButton on barrel+tip contact.
+            barrel_hold_contact = (
+                barrel_slot is not None
+                and not self._tablet_active
+                and safe_p >= self._BARREL_CONTACT_MIN_PRESSURE
+                and (
+                    self._active_barrel_hold == barrel_slot
+                    or (is_eraser and self.mode == ToolMode.ERASER and slot_action in self._BARREL_HOLD_MODES)
+                )
+            )
+            is_tap_barrel = (slot_action != 'none' and slot_action not in self._BARREL_HOLD_MODES)
+            if barrel_slot is not None and not barrel_hold_contact and (
+                self._tablet_active or is_tap_barrel or not (cur_buttons & Qt.MouseButton.LeftButton)
+            ):
+                event.accept()
+                return
             self._tablet_pressure = max(0.05, min(1.0, safe_p))
             self._tablet_active = True
             self.mousePressEvent(event)
         elif evt_type == QEvent.Type.TabletMove:
             if getattr(self, '_tablet_active', False):
-                if safe_p <= 0.0 and not (event.buttons() & Qt.MouseButton.LeftButton):
+                if safe_p <= 0.0 and not (cur_buttons & Qt.MouseButton.LeftButton):
                     self._finish_tablet_active_interaction(event)
-                    self._tablet_active = False
-                    self._tablet_pressure = 1.0
                 else:
                     self._tablet_pressure = max(0.05, min(1.0, safe_p))
                     self.mouseMoveEvent(event)
+            elif (
+                safe_p >= self._BARREL_CONTACT_MIN_PRESSURE
+                and (
+                    (
+                        self._active_barrel_hold == 1
+                        and bool(effective_buttons & self._BARREL_SLOT1_MASK)
+                    )
+                    or (
+                        self._active_barrel_hold == 2
+                        and bool(effective_buttons & self._BARREL_SLOT2_MASK)
+                    )
+                    or (
+                        is_eraser
+                        and self.mode == ToolMode.ERASER
+                        and bool(effective_buttons & self._BARREL_ALL_MASK)
+                    )
+                    or (
+                        (self._active_barrel_hold is not None or self._pre_eraser_mode is not None)
+                        and bool(cur_buttons & Qt.MouseButton.LeftButton)
+                    )
+                )
+            ):
+                self._tablet_pressure = max(0.05, min(1.0, safe_p))
+                self._tablet_active = True
+                self.mousePressEvent(event)
+            else:
+                if barrel_handled or is_eraser:
+                    event.accept()
+                else:
+                    event.ignore()
+                return
         elif evt_type == QEvent.Type.TabletRelease:
+            if (
+                self._tablet_active
+                and self._barrel_slot_for_button(evt_btn) is not None
+                and ((cur_buttons & Qt.MouseButton.LeftButton) or safe_p >= self._BARREL_CONTACT_MIN_PRESSURE)
+            ):
+                event.accept()
+                return
+            if not self._tablet_active:
+                event.accept()
+                return
             if safe_p > 0.0:
                 self._tablet_pressure = max(0.05, min(1.0, safe_p))
             if _is_finite_pt(event.position()):
@@ -4016,14 +4461,23 @@ class OverlayWindow(QMainWindow):
                 self._finish_tablet_active_interaction(event)
             self._tablet_active = False
             self._tablet_pressure = 1.0
+            self._flush_pending_barrel_restore()
 
         event.accept()  # Prevent synthetic mouse event duplication
+
+    def leaveEvent(self, event):
+        if not self._is_busy_interacting():
+            if getattr(self, '_active_barrel_hold', None) is not None:
+                self._restore_barrel_hold_mode()
+            self._reset_barrel_latches(include_eraser=False)
+        super().leaveEvent(event)
 
     def focusOutEvent(self, event):
         self._finish_erase_action()
         self.drawing = False
         self._tablet_active = False
         self._tablet_pressure = 1.0
+        self._reset_barrel_latches()
         self.current_path = None
         self.current_pen = None
         self.raw_points = []
@@ -4033,6 +4487,7 @@ class OverlayWindow(QMainWindow):
         self._clear_live_buffer()
         self._live_buffer_valid = False
         self._cancel_selection_interaction()
+        self._restore_barrel_and_eraser_modes()
         super().focusOutEvent(event)
 
     def hideEvent(self, event):
@@ -4040,11 +4495,13 @@ class OverlayWindow(QMainWindow):
         self.drawing = False
         self._tablet_active = False
         self._tablet_pressure = 1.0
+        self._reset_barrel_latches()
         self.current_pen = None
         self._live_segs = []
         self._live_last_mid = None
         self._release_live_buffer()
         self._cancel_selection_interaction()
+        self._restore_barrel_and_eraser_modes()
         if (
             self.ink_visible
             and self.mode != ToolMode.CURSOR
@@ -4062,7 +4519,29 @@ class OverlayWindow(QMainWindow):
         if not _is_finite_pt(event.position()):
             event.ignore()
             return
-        if (event.button() == Qt.MouseButton.LeftButton or getattr(self, '_tablet_active', False)) and not self.is_click_through:
+        if isinstance(event, QMouseEvent) and not self.is_click_through:
+            diag_cb = getattr(self, '_input_diag_callback', None)
+            if diag_cb is not None:
+                try:
+                    bname = getattr(event.button(), 'name', str(event.button()))
+                    bs_val = int(getattr(event.buttons(), 'value', event.buttons()))
+                    diag_cb(f"MSE PRESS btn={bname} btns={bs_val:#x} mode={self.mode} tab_act={int(self._tablet_active)}")
+                except Exception:
+                    pass
+            if getattr(self, '_tablet_active', False):
+                event.accept()
+                return
+            slot = self._barrel_slot_for_button(event.button())
+            if slot is not None and (self._stylus_button1_action if slot == 1 else self._stylus_button2_action) != 'none':
+                if not self._mouse_slot_down[slot]:
+                    self._mouse_slot_down[slot] = True
+                    self._trigger_barrel_slot_press(slot)
+                    if self._active_barrel_hold == slot:
+                        self._mouse_barrel_drag_start = QPointF(event.position())
+                        self._mouse_barrel_dragging = False
+                event.accept()
+                return
+        if (event.button() == Qt.MouseButton.LeftButton or (not isinstance(event, QMouseEvent) and getattr(self, '_tablet_active', False))) and not self.is_click_through:
             if hasattr(self, 'signals') and hasattr(self.signals, 'dismiss_transient_flyouts'):
                 self.signals.dismiss_transient_flyouts.emit()
             if self.mode == ToolMode.SELECT:
@@ -4097,7 +4576,7 @@ class OverlayWindow(QMainWindow):
                             self._invalidate_spatial_grid()
                             self._rebake_cache(dirty_rect=dirty)
                             self._update_scene()
-                            self._restore_foreground_and_noactivate()
+                            self._restore_noactivate_if_needed()
                             event.accept()
                             return
                         else:
@@ -4233,43 +4712,72 @@ class OverlayWindow(QMainWindow):
                 event.accept()
                 return
 
-            self.drawing = True
-            self.current_pen = self._get_current_pen()
-            self.raw_points = [event.position()]
-            self.raw_pressures = [self._tablet_pressure]
-            self._live_segs = []
-            self._live_min_p = self._tablet_pressure
-            self._live_max_p = self._tablet_pressure
-            self._live_buf_is_uniform = True
-            self._live_buffer_valid = False
-            self.shape_start = event.position()
-            self.last_erase_pos = event.position()
-            if self.mode == ToolMode.ERASER:
-                self._active_erase_snapshot = list(self.paths)
-                self._active_erase_removed = []
-                self._erase_at(event.position())
-            elif self.mode == ToolMode.SHAPE:
-                self.current_path = QPainterPath()
-                self.current_path.moveTo(event.position())
-                self.last_point = event.position()
-            else:
-                self.current_path = QPainterPath()
-                self.current_path.moveTo(event.position())
-                self.last_point = event.position()
-                self.last_mid_point = event.position()
-                self._live_last_mid = event.position()
-                if self.mode in (ToolMode.PEN, ToolMode.HIGHLIGHTER):
-                    buf = self._ensure_live_buffer()
-                    self._clear_live_buffer()
-                    is_opaque_pen = (self.current_pen is None or self.current_pen.color().alpha() == 255)
-                    self._live_buffer_valid = (buf is not None) and (self.mode == ToolMode.HIGHLIGHTER or is_opaque_pen)
+            self._begin_drawing_at(event.position())
+
+    def _begin_drawing_at(self, pos):
+        self.drawing = True
+        self.current_pen = self._get_current_pen()
+        self.raw_points = [pos]
+        self.raw_pressures = [self._tablet_pressure]
+        self._live_segs = []
+        self._live_min_p = self._tablet_pressure
+        self._live_max_p = self._tablet_pressure
+        self._live_buf_is_uniform = True
+        self._live_buffer_valid = False
+        self.shape_start = pos
+        self.last_erase_pos = pos
+        if self.mode == ToolMode.ERASER:
+            self._active_erase_snapshot = list(self.paths)
+            self._active_erase_removed = []
+            self._erase_at(pos)
+        elif self.mode == ToolMode.SHAPE:
+            self.current_path = QPainterPath()
+            self.current_path.moveTo(pos)
+            self.last_point = pos
+        else:
+            self.current_path = QPainterPath()
+            self.current_path.moveTo(pos)
+            self.last_point = pos
+            self.last_mid_point = pos
+            self._live_last_mid = pos
+            if self.mode in (ToolMode.PEN, ToolMode.HIGHLIGHTER):
+                buf = self._ensure_live_buffer()
+                self._clear_live_buffer()
+                is_opaque_pen = (self.current_pen is None or self.current_pen.color().alpha() == 255)
+                self._live_buffer_valid = (buf is not None) and (self.mode == ToolMode.HIGHLIGHTER or is_opaque_pen)
 
     def mouseMoveEvent(self, event):
         if not self.ink_visible:
             return
         if not _is_finite_pt(event.position()):
             return
-        if ((event.buttons() & Qt.MouseButton.LeftButton) or getattr(self, '_tablet_active', False)) and not self.is_click_through:
+        barrel_mouse_drag = False
+        if (
+            not (event.buttons() & Qt.MouseButton.LeftButton)
+            and not getattr(self, '_tablet_active', False)
+            and not self.is_click_through
+        ):
+            held = getattr(self, '_active_barrel_hold', None)
+            held_mask = self._BARREL_SLOT1_MASK if held == 1 else (self._BARREL_SLOT2_MASK if held == 2 else None)
+            if held_mask is not None and self._mouse_slot_down.get(held) and (event.buttons() & held_mask):
+                start_pos = self._mouse_barrel_drag_start
+                if start_pos is not None and not self._mouse_barrel_dragging:
+                    if math.hypot(event.position().x() - start_pos.x(), event.position().y() - start_pos.y()) >= 3.0:
+                        self._mouse_barrel_dragging = True
+                        if self.mode == ToolMode.SELECT:
+                            if hasattr(self, 'signals') and hasattr(self.signals, 'dismiss_transient_flyouts'):
+                                self.signals.dismiss_transient_flyouts.emit()
+                            self.selection_additive = bool(
+                                event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+                            )
+                            self.is_lassoing = True
+                            self.lasso_path = QPainterPath()
+                            self.lasso_path.moveTo(start_pos)
+                            self._lasso_last_pos = start_pos
+                        else:
+                            self._begin_drawing_at(start_pos)
+                barrel_mouse_drag = bool(self._mouse_barrel_dragging)
+        if ((event.buttons() & Qt.MouseButton.LeftButton) or getattr(self, '_tablet_active', False) or barrel_mouse_drag) and not self.is_click_through:
             if self.mode == ToolMode.SELECT:
                 self._last_select_tablet_pos = QPointF(event.position())
                 if self.is_lassoing and self.lasso_path is not None:
@@ -4542,9 +5050,43 @@ class OverlayWindow(QMainWindow):
             self.drawing = False
             self._tablet_active = False
             self._tablet_pressure = 1.0
+            self._mouse_barrel_drag_start = None
+            self._mouse_barrel_dragging = False
             event.accept()
             return
-        if event.button() == Qt.MouseButton.LeftButton or getattr(self, '_tablet_active', False):
+        barrel_commit_slot = None
+        if (
+            isinstance(event, QMouseEvent)
+            and not self.is_click_through
+        ):
+            diag_cb = getattr(self, '_input_diag_callback', None)
+            if diag_cb is not None:
+                try:
+                    bname = getattr(event.button(), 'name', str(event.button()))
+                    bs_val = int(getattr(event.buttons(), 'value', event.buttons()))
+                    diag_cb(f"MSE REL btn={bname} btns={bs_val:#x} mode={self.mode} bdrag={int(self._mouse_barrel_dragging)}")
+                except Exception:
+                    pass
+            slot = self._barrel_slot_for_button(event.button())
+            if slot is not None and self._mouse_slot_down.get(slot):
+                self._mouse_slot_down[slot] = False
+                if self._mouse_barrel_dragging and self._active_barrel_hold == slot:
+                    self._mouse_barrel_dragging = False
+                    self._mouse_barrel_drag_start = None
+                    barrel_commit_slot = slot
+                else:
+                    self._mouse_barrel_drag_start = None
+                    self._trigger_barrel_slot_release(slot)
+                    event.accept()
+                    return
+            elif getattr(self, '_tablet_active', False):
+                event.accept()
+                return
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            or barrel_commit_slot is not None
+            or (not isinstance(event, QMouseEvent) and getattr(self, '_tablet_active', False))
+        ):
             if self.mode == ToolMode.SELECT:
                 if self.is_lassoing and self.lasso_path is not None:
                     old_lasso_rect = self.lasso_path.boundingRect()
@@ -4602,7 +5144,11 @@ class OverlayWindow(QMainWindow):
                 self._selection_ink_span = None
                 self.selection_start_states.clear()
                 if not self.selected_path_indices:
-                    self._restore_foreground_and_noactivate()
+                    self._restore_noactivate_if_needed()
+                if barrel_commit_slot is not None:
+                    self._trigger_barrel_slot_release(barrel_commit_slot)
+                elif not getattr(self, '_tablet_active', False):
+                    self._flush_pending_barrel_restore()
                 return
 
             if self.mode == ToolMode.ERASER:
@@ -4749,6 +5295,10 @@ class OverlayWindow(QMainWindow):
             self._live_buffer_valid = False
             self.drawing = False
             self.current_pen = None
+            if barrel_commit_slot is not None:
+                self._trigger_barrel_slot_release(barrel_commit_slot)
+            elif not getattr(self, '_tablet_active', False):
+                self._flush_pending_barrel_restore()
 
     # ── Eraser & Undo ──
 
@@ -5319,8 +5869,9 @@ class OverlayWindow(QMainWindow):
             if self.mode == ToolMode.SELECT:
                 if self.is_lassoing or self.selection_action in ('drag', 'rotate', 'scale'):
                     self._cancel_selection_interaction()
-                    if not self.tablet_foreground_mode and not self.selected_path_indices:
-                        self._restore_foreground_and_noactivate()
+                    if not self.selected_path_indices:
+                        self._restore_noactivate_if_needed()
+                    self._flush_pending_barrel_restore()
                     return
                 if self.selected_path_indices:
                     dirty = QRectF()
@@ -5331,7 +5882,7 @@ class OverlayWindow(QMainWindow):
                     self._recalculate_master_obb()
                     self._rebake_cache(dirty_rect=dirty if not dirty.isEmpty() else None)
                     self._update_scene()
-                    self._restore_foreground_and_noactivate()
+                    self._restore_noactivate_if_needed()
                     return
         if event.key() == Qt.Key.Key_Delete or event.key() == Qt.Key.Key_Backspace:
             if self.mode == ToolMode.SELECT and self.selected_path_indices:
@@ -5342,7 +5893,7 @@ class OverlayWindow(QMainWindow):
                 self._recalculate_master_obb()
                 self._rebake_cache(dirty_rect=dirty if not dirty.isEmpty() else None)
                 self._update_scene()
-                self._restore_foreground_and_noactivate()
+                self._restore_noactivate_if_needed()
                 return
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             if event.key() == Qt.Key.Key_Z:
@@ -5407,7 +5958,8 @@ class OverlayWindow(QMainWindow):
         else:
             self._rebake_cache(exclude_indices=self.selected_path_indices, dirty_rect=dirty_rect)
             self._update_scene(dirty_rect.toAlignedRect().adjusted(-12, -12, 12, 12))
-        self._restore_foreground_and_noactivate()
+        self._restore_noactivate_if_needed()
+        self._flush_pending_barrel_restore()
 
     def undo(self):
         self._finish_erase_action()
@@ -5868,6 +6420,8 @@ class FloatingHelpWindow(FloatingPanel):
             item = self._content_layout.takeAt(0)
             w = item.widget()
             if w is not None:
+                w.hide()
+                w.setParent(None)
                 w.deleteLater()
         self._section_cards.clear()
 
@@ -5875,15 +6429,37 @@ class FloatingHelpWindow(FloatingPanel):
         failed = getattr(hotkey_mgr, 'failed_hotkeys', {}) if hotkey_mgr else {}
 
         def _k(action_key):
-            return (bindings.get(action_key) or DEFAULT_HOTKEY_BINDINGS[action_key]).strip() or "Off"
+            raw = bindings[action_key] if action_key in bindings else DEFAULT_HOTKEY_BINDINGS[action_key]
+            return (raw or "").strip() or "Off"
 
         def _pair(k1, k2):
-            return f"{_k(k1)} / {_k(k2)}"
+            a, b = _k(k1), _k(k2)
+            if a == "Off" and b == "Off":
+                return "Off"
+            if a == "Off":
+                return b
+            if b == "Off":
+                return a
+            return f"{a} / {b}"
 
         def _mark(desc, *ids):
             if any(hid in failed for hid in ids):
                 return f"{desc}  (in use)"
             return desc
+
+        stylus_labels = {
+            'none': 'Off',
+            'hold_eraser': 'Eraser (hold)',
+            'hold_highlighter': 'Highlighter (hold)',
+            'hold_select': 'Select (hold)',
+            'toggle_eraser': 'Toggle Eraser',
+            'undo': 'Undo',
+            'redo': 'Redo',
+            'palette': 'Colors',
+            'clear': 'Clear',
+        }
+        b1_act = settings.get('stylus_button1_action') if settings else 'hold_eraser'
+        b2_act = settings.get('stylus_button2_action') if settings else 'undo'
 
         sections = [
             ("Tools", [
@@ -5911,6 +6487,10 @@ class FloatingHelpWindow(FloatingPanel):
                 ("Alt + Resize", "Scale width"),
                 ("Delete / Backspace", "Delete"),
                 ("Esc", "Cancel"),
+            ]),
+            ("Stylus", [
+                ("Button 1", stylus_labels.get(b1_act, 'Eraser (hold)')),
+                ("Button 2", stylus_labels.get(b2_act, 'Undo')),
             ]),
         ]
 
@@ -6747,7 +7327,7 @@ class AppSystemTray(QSystemTrayIcon):
         box = QMessageBox(
             QMessageBox.Icon.Information,
             "About Pen 11",
-            "Pen 11 v2.3.0\n\nDeveloped by Narayan Dev\n\nAn optimized screen annotation tool for Windows 11.",
+            "Pen 11 v2.4.0\n\nDeveloped by Narayan Dev\n\nAn optimized screen annotation tool for Windows 11.",
             QMessageBox.StandardButton.Ok,
         )
         box.setModal(False)
@@ -6881,9 +7461,10 @@ def parse_hotkey_string(chord_str):
                 mod_labels.append('Win')
         else:
             return None
-    if mod == 0 or not key_token:
-        return None
     ku = key_token.upper()
+    is_ext_fkey = bool(_EXT_FKEY_RE.fullmatch(ku))
+    if not key_token or (mod == 0 and not is_ext_fkey):
+        return None
     if ku in _NAMED_VK_MAP:
         vk = _NAMED_VK_MAP[ku]
         if ku in ('[', ']', '=', '-', ',', '.', ';', '/', '\\'):
@@ -6895,7 +7476,7 @@ def parse_hotkey_string(chord_str):
     elif len(ku) == 1 and '0' <= ku <= '9':
         vk = ord(ku)
         key_lbl = ku
-    elif ku.startswith('F') and ku[1:].isdigit() and 1 <= int(ku[1:]) <= 12:
+    elif _FKEY_RE.fullmatch(ku):
         vk = 0x70 + (int(ku[1:]) - 1)
         key_lbl = ku
     else:
@@ -7007,6 +7588,7 @@ class Win32HotKeyManager(QAbstractNativeEventFilter):
         self._last_fg_hwnd = None
         self._last_fg_hkl = _get_foreground_hkl()
         self._warned_failed_ids = set()
+        self._input_diag_callback = None
         self._msg_window = _HotKeyMessageWindow(self)
         hwnd = int(self._msg_window.winId())
         self._hwnd = hwnd if (sys.platform == "win32" and hwnd and _user32.IsWindow(hwnd)) else None
@@ -7179,6 +7761,12 @@ class Win32HotKeyManager(QAbstractNativeEventFilter):
         info = self.registered.get(hotkey_id)
         if not info:
             return False
+        diag_cb = getattr(self, '_input_diag_callback', None)
+        if diag_cb is not None:
+            try:
+                diag_cb(f"HOTKEY id={hotkey_id} vk={info[1]:#x} mod={info[0]:#x}")
+            except Exception:
+                pass
         callback = info[2]
         try:
             callback()
@@ -7357,6 +7945,106 @@ class Win32HotKeyManager(QAbstractNativeEventFilter):
         return False, 0
 
 
+class _InputMonitorDialog(QDialog):
+    """Lightweight opt-in live diagnostic viewer for foreground exe, ex-style flags, hotkeys, and tablet/mouse events."""
+    def __init__(self, coordinator, parent=None):
+        super().__init__(parent)
+        self.coordinator = coordinator
+        self.setWindowTitle("Pen 11 — Input Monitor")
+        self.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+        self.resize(520, 320)
+        self.setStyleSheet(HELP_WINDOW_STYLESHEET + """
+            QDialog { background-color: #F5E8D5; color: #2B2113; }
+            QPlainTextEdit { background: #FAF1E4; border: 1px solid #CBB692; border-radius: 6px; font-family: Consolas, monospace; font-size: 11px; color: #2B2113; }
+            QPushButton { background: #E6D5B8; border: 1px solid #CBB692; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: #2B2113; }
+        """)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(12, 10, 12, 10)
+        lay.setSpacing(6)
+        self.lbl_state = QLabel("", self)
+        self.lbl_state.setWordWrap(True)
+        lay.addWidget(self.lbl_state)
+        self.txt_log = QPlainTextEdit(self)
+        self.txt_log.setReadOnly(True)
+        self.txt_log.setMaximumBlockCount(80)
+        lay.addWidget(self.txt_log, 1)
+        row = QHBoxLayout()
+        btn_clear = QPushButton("Clear", self)
+        btn_close = QPushButton("Close", self)
+        btn_clear.clicked.connect(self.txt_log.clear)
+        btn_close.clicked.connect(self.close)
+        row.addWidget(btn_clear)
+        row.addStretch(1)
+        row.addWidget(btn_close)
+        lay.addLayout(row)
+
+        self._poll = QTimer(self)
+        self._poll.setInterval(300)
+        self._poll.timeout.connect(self._update_status)
+
+    def _start_monitoring(self):
+        if not self._poll.isActive():
+            self._poll.start()
+        self._update_status()
+        if getattr(self.coordinator, 'overlay', None) is not None:
+            self.coordinator.overlay._input_diag_callback = self._log_line
+        if getattr(self.coordinator, 'hotkey_mgr', None) is not None:
+            self.coordinator.hotkey_mgr._input_diag_callback = self._log_line
+
+    def _stop_monitoring(self):
+        self._poll.stop()
+        ov = getattr(self.coordinator, 'overlay', None)
+        if ov is not None and ov._input_diag_callback == self._log_line:
+            ov._input_diag_callback = None
+        mgr = getattr(self.coordinator, 'hotkey_mgr', None)
+        if mgr is not None and mgr._input_diag_callback == self._log_line:
+            mgr._input_diag_callback = None
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._start_monitoring()
+
+    def hideEvent(self, event):
+        self._stop_monitoring()
+        super().hideEvent(event)
+
+    def _log_line(self, text):
+        self.txt_log.appendPlainText(str(text))
+
+    def _update_status(self):
+        ov = getattr(self.coordinator, 'overlay', None)
+        fg_exe = "(offscreen)"
+        ex_str = ""
+        if sys.platform == "win32" and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+            fg = _user32.GetForegroundWindow()
+            if fg:
+                pid = wintypes.DWORD(0)
+                _user32.GetWindowThreadProcessId(fg, ctypes.byref(pid))
+                if pid.value == os.getpid():
+                    fg_exe = "pen 11 (self)"
+                else:
+                    fg_exe = _get_hwnd_exe_name(fg) or "(none)"
+            else:
+                fg_exe = "(none)"
+            hwnd = _valid_hwnd(ov) if ov is not None else None
+            if hwnd:
+                ex = _GetWindowLong(hwnd, GWL_EXSTYLE)
+                ex_str = (
+                    f" | NOACT={int(bool(ex & WS_EX_NOACTIVATE))}"
+                    f" TRANSP={int(bool(ex & WS_EX_TRANSPARENT))}"
+                    f" TOOL={int(bool(ex & 0x80))}"
+                    f" APPWIN={int(bool(ex & 0x40000))}"
+                    f" ELEV={int(_is_process_elevated())}"
+                )
+        tpm = int(bool(getattr(ov, 'tablet_foreground_mode', False)))
+        mode_val = getattr(ov, 'mode', None)
+        self.lbl_state.setText(f"FG={fg_exe} | TabletProfileMode={tpm} | mode={mode_val}{ex_str}")
+
+    def closeEvent(self, event):
+        self._stop_monitoring()
+        super().closeEvent(event)
+
+
 class SettingsAndShortcutsDialog(QDialog):
     """Warm Parchment settings & live shortcut manager dialog (conflict detection, tiers, tablet mode)."""
     def __init__(self, coordinator, parent=None):
@@ -7369,6 +8057,9 @@ class SettingsAndShortcutsDialog(QDialog):
             QDialog { background-color: #F5E8D5; color: #2B2113; }
             QCheckBox { font-size: 12px; color: #2B2113; spacing: 6px; }
             QLineEdit { background: #FAF1E4; border: 1px solid #CBB692; border-radius: 6px; padding: 4px 6px; font-size: 12px; color: #2B2113; }
+            QComboBox { background: #FAF1E4; border: 1px solid #CBB692; border-radius: 6px; padding: 3px 6px; font-size: 12px; color: #2B2113; }
+            QComboBox::drop-down { border: none; width: 18px; }
+            QComboBox QAbstractItemView { background: #FAF1E4; color: #2B2113; selection-background-color: #D6C3A1; selection-color: #2B2113; }
             QPushButton { background: #E6D5B8; border: 1px solid #CBB692; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: #2B2113; }
             QPushButton:hover { background: #D6C3A1; }
             QLabel#statusOk { color: #236B33; font-size: 11px; font-weight: 600; }
@@ -7383,11 +8074,27 @@ class SettingsAndShortcutsDialog(QDialog):
         root.addWidget(title)
 
         self.chk_global_tools = QCheckBox("Keep Ctrl+1/2/3 & Ctrl+Q global in Cursor Mode (off = Safe Mode)", self)
-        self.chk_tablet_fg = QCheckBox("Tablet Profile Mode (activate overlay on draw for Gaomon/Wacom/Huion)", self)
+        self.chk_tablet_fg = QCheckBox("Tablet Profile Mode — activate Pen 11 for Gaomon/Wacom/Huion per-app profiles", self)
         self.chk_scale_width = QCheckBox("Scale stroke width proportionally on Selection resize", self)
         root.addWidget(self.chk_global_tools)
         root.addWidget(self.chk_tablet_fg)
         root.addWidget(self.chk_scale_width)
+
+        barrel_row = QGridLayout()
+        barrel_row.setContentsMargins(0, 0, 0, 0)
+        barrel_row.setHorizontalSpacing(8)
+        barrel_row.setVerticalSpacing(4)
+        self.cmb_btn1 = QComboBox(self)
+        self.cmb_btn2 = QComboBox(self)
+        for val, lbl in STYLUS_BARREL_ACTION_OPTIONS:
+            self.cmb_btn1.addItem(lbl, val)
+            self.cmb_btn2.addItem(lbl, val)
+        barrel_row.addWidget(QLabel("Stylus Button 1 (Right / Barrel):", self), 0, 0)
+        barrel_row.addWidget(self.cmb_btn1, 0, 1)
+        barrel_row.addWidget(QLabel("Stylus Button 2 (Mid / Side 2):", self), 1, 0)
+        barrel_row.addWidget(self.cmb_btn2, 1, 1)
+        barrel_row.setColumnStretch(1, 1)
+        root.addLayout(barrel_row)
 
         excl_row = QHBoxLayout()
         excl_row.addWidget(QLabel("Pause scoped hotkeys for:", self))
@@ -7409,7 +8116,8 @@ class SettingsAndShortcutsDialog(QDialog):
         for row, (hid, action_key, disp_name, tier_rule, _rep, _dc) in enumerate(HOTKEY_SPECS):
             lbl = QLabel(disp_name, body)
             edit = QLineEdit(body)
-            edit.setPlaceholderText("Disabled")
+            edit.setPlaceholderText("Disabled (or e.g. F13–F24)")
+            edit.setToolTip("Enter chord like Ctrl+1, Ctrl+Shift+2, or F13–F24 (standalone or with modifiers)")
             status = QLabel("", body)
             grid.addWidget(lbl, row, 0)
             grid.addWidget(edit, row, 1)
@@ -7421,23 +8129,65 @@ class SettingsAndShortcutsDialog(QDialog):
 
         btn_row = QHBoxLayout()
         btn_reset = QPushButton("Reset Defaults", self)
+        btn_monitor = QPushButton("Input Monitor...", self)
         btn_apply = QPushButton("Apply", self)
         btn_close = QPushButton("Close", self)
         btn_reset.clicked.connect(self._reset_defaults)
+        btn_monitor.clicked.connect(self._open_input_monitor)
         btn_apply.clicked.connect(self._apply)
         btn_close.clicked.connect(self.close)
         btn_row.addWidget(btn_reset)
+        btn_row.addWidget(btn_monitor)
         btn_row.addStretch(1)
         btn_row.addWidget(btn_apply)
         btn_row.addWidget(btn_close)
         root.addLayout(btn_row)
+        self._input_monitor = None
+        self._reset_t_fg_pending = False
         self.refresh_from_state()
 
+    def _open_input_monitor(self):
+        if self._input_monitor is None:
+            self._input_monitor = _InputMonitorDialog(self.coordinator, self)
+        self._input_monitor.show()
+        self._input_monitor.raise_()
+        self._input_monitor.activateWindow()
+
+    def _reactivate_overlay_if_tablet(self):
+        coord = self.coordinator
+        if getattr(coord, '_quit_called', False):
+            return
+        ov = getattr(coord, 'overlay', None)
+        if ov is not None and ov.isVisible() and ov._should_preserve_tablet_foreground():
+            QTimer.singleShot(0, ov._activate_for_tablet_profile)
+
+    def hideEvent(self, event):
+        im = getattr(self, '_input_monitor', None)
+        if im is not None and im.isVisible():
+            im.hide()
+        super().hideEvent(event)
+        self._reactivate_overlay_if_tablet()
+
+    def closeEvent(self, event):
+        im = getattr(self, '_input_monitor', None)
+        if im is not None:
+            im.close()
+        super().closeEvent(event)
+        self._reactivate_overlay_if_tablet()
+
     def refresh_from_state(self):
+        self._reset_t_fg_pending = False
         s = self.coordinator.settings
         self.chk_global_tools.setChecked(bool(s.get('global_tool_hotkeys')))
-        self.chk_tablet_fg.setChecked(bool(s.get('tablet_foreground_mode')))
-        self.chk_scale_width.setChecked(bool(self.coordinator.overlay.scale_stroke_width))
+        ov = getattr(self.coordinator, 'overlay', None)
+        self.chk_tablet_fg.setChecked(
+            bool(ov.tablet_foreground_mode if ov is not None else s.get('tablet_foreground_mode'))
+        )
+        self.chk_scale_width.setChecked(bool(ov.scale_stroke_width if ov is not None else s.get('scale_stroke_width')))
+        b1_idx = self.cmb_btn1.findData(s.get('stylus_button1_action'))
+        self.cmb_btn1.setCurrentIndex(max(0, b1_idx))
+        b2_idx = self.cmb_btn2.findData(s.get('stylus_button2_action'))
+        self.cmb_btn2.setCurrentIndex(max(0, b2_idx))
         self.txt_excluded.setText(", ".join(s.get('hotkey_excluded_apps') or []))
         bindings = s.get('hotkey_bindings') or DEFAULT_HOTKEY_BINDINGS
         mgr = getattr(self.coordinator, 'hotkey_mgr', None)
@@ -7476,7 +8226,10 @@ class SettingsAndShortcutsDialog(QDialog):
             edit.setText(DEFAULT_HOTKEY_BINDINGS[action_key])
         self.chk_global_tools.setChecked(True)
         self.chk_tablet_fg.setChecked(False)
+        self._reset_t_fg_pending = True
         self.chk_scale_width.setChecked(False)
+        self.cmb_btn1.setCurrentIndex(max(0, self.cmb_btn1.findData('hold_eraser')))
+        self.cmb_btn2.setCurrentIndex(max(0, self.cmb_btn2.findData('undo')))
         self.txt_excluded.clear()
 
     def _apply(self):
@@ -7502,16 +8255,34 @@ class SettingsAndShortcutsDialog(QDialog):
         g_tools = self.chk_global_tools.isChecked()
         t_fg = self.chk_tablet_fg.isChecked()
         scale_w = self.chk_scale_width.isChecked()
+        b1_act = self.cmb_btn1.currentData() or 'hold_eraser'
+        b2_act = self.cmb_btn2.currentData() or 'undo'
 
+        pending = getattr(self.coordinator, '_pending_settings', None)
+        if isinstance(pending, dict):
+            pending.pop('tablet_foreground_mode', None)
+            pending.pop('tablet_foreground_mode_explicit', None)
+        ov = getattr(self.coordinator, 'overlay', None)
+        prev_t_fg = bool(ov.tablet_foreground_mode if ov is not None else self.coordinator.settings.get('tablet_foreground_mode'))
+        if getattr(self, '_reset_t_fg_pending', False) and not t_fg:
+            t_fg_explicit = False
+            persisted_t_fg = False
+        else:
+            t_fg_explicit = bool(self.coordinator.settings.get('tablet_foreground_mode_explicit')) or (t_fg != prev_t_fg)
+            persisted_t_fg = t_fg if t_fg_explicit else bool(self.coordinator.settings.get('tablet_foreground_mode'))
         self.coordinator.settings.set_many({
             'hotkey_bindings': new_bindings,
             'global_tool_hotkeys': g_tools,
-            'tablet_foreground_mode': t_fg,
+            'tablet_foreground_mode': persisted_t_fg,
+            'tablet_foreground_mode_explicit': t_fg_explicit,
             'scale_stroke_width': scale_w,
+            'stylus_button1_action': b1_act,
+            'stylus_button2_action': b2_act,
             'hotkey_excluded_apps': excl,
         }, sync=True)
         self.coordinator.overlay.set_scale_stroke_width(scale_w)
-        self.coordinator.overlay.set_tablet_foreground_mode(t_fg)
+        self.coordinator.overlay.set_tablet_foreground_mode(t_fg, activate=False)
+        self.coordinator.overlay.set_stylus_button_actions(b1_act, b2_act)
         if getattr(self.coordinator, 'tray', None):
             self.coordinator.tray.sync_scale_stroke_width(scale_w)
             self.coordinator.tray.sync_tablet_foreground_mode(t_fg)
@@ -7521,6 +8292,9 @@ class SettingsAndShortcutsDialog(QDialog):
                 g_tools,
                 self.coordinator.settings.get('hotkey_excluded_apps'),
             )
+        hw = getattr(self.coordinator, 'help_window', None)
+        if hw is not None and (hw.isVisible() or getattr(hw, '_fade_state', 0) != 0):
+            hw.refresh_shortcuts(self.coordinator.settings, getattr(self.coordinator, 'hotkey_mgr', None))
         self.refresh_from_state()
 
 
@@ -7612,7 +8386,7 @@ class MainAppCoordinator(QObject):
         self.signals.switch_shape.connect(lambda s: self._queue_setting('current_shape', s))
         self.signals.size_changed.connect(self._save_current_sizes)
         self.signals.toggle_scale_stroke_width.connect(lambda enabled: self._queue_setting('scale_stroke_width', bool(enabled)))
-        self.signals.toggle_tablet_foreground_mode.connect(lambda enabled: self._queue_setting('tablet_foreground_mode', bool(enabled)))
+        self.signals.toggle_tablet_foreground_mode.connect(self._on_toggle_tablet_foreground_mode)
 
         # Apply saved settings BEFORE showing windows so toolbar never jumps on startup
         self._apply_saved_settings()
@@ -7622,6 +8396,23 @@ class MainAppCoordinator(QObject):
 
         setup_global_shortcuts(self)
         self.enforce_z_order()
+        if self.overlay._should_preserve_tablet_foreground():
+            self.overlay._activate_for_tablet_profile()
+
+    def _on_toggle_tablet_foreground_mode(self, enabled):
+        val = bool(enabled)
+        pending = getattr(self, '_pending_settings', None)
+        if isinstance(pending, dict):
+            pending.pop('tablet_foreground_mode', None)
+            pending.pop('tablet_foreground_mode_explicit', None)
+        self.settings.set_many({
+            'tablet_foreground_mode': val,
+            'tablet_foreground_mode_explicit': True,
+        }, sync=False)
+        dlg = getattr(self, 'settings_dialog', None)
+        if dlg is not None and dlg.isVisible():
+            dlg._reset_t_fg_pending = False
+            dlg.chk_tablet_fg.setChecked(val)
 
     def _bind_floating_owners(self):
         """Bind Win32 GWLP_HWNDPARENT of floating panels to OverlayWindow so they stay strictly above it."""
@@ -7669,7 +8460,18 @@ class MainAppCoordinator(QObject):
         scale_w = bool(s.get('scale_stroke_width'))
         self.overlay.scale_stroke_width = scale_w
         tablet_fg = bool(s.get('tablet_foreground_mode'))
+        if (
+            not tablet_fg
+            and not bool(s.get('tablet_foreground_mode_explicit'))
+            and _has_running_tablet_driver()
+        ):
+            tablet_fg = True
+            _logger.info("Auto-enabled Tablet Profile Mode (detected running tablet driver).")
         self.overlay.set_tablet_foreground_mode(tablet_fg)
+        self.overlay.set_stylus_button_actions(
+            s.get('stylus_button1_action'),
+            s.get('stylus_button2_action'),
+        )
         if hasattr(self, 'tray') and self.tray:
             self.tray.sync_scale_stroke_width(scale_w)
             self.tray.sync_tablet_foreground_mode(tablet_fg)
@@ -7772,6 +8574,7 @@ class MainAppCoordinator(QObject):
         self._bind_floating_owners()
         tb = getattr(self, 'toolbar', None)
         layers_top_down = [
+            getattr(getattr(self, 'settings_dialog', None), '_input_monitor', None),
             getattr(self, 'settings_dialog', None),
             getattr(getattr(self, 'tray', None), '_about_box', None),
             FadeTooltip.active_instance(),
@@ -7801,6 +8604,8 @@ class MainAppCoordinator(QObject):
             self.toolbar.showNormal()
         self.toolbar.show()
         self.enforce_z_order()
+        if self.overlay._should_preserve_tablet_foreground():
+            self.overlay._activate_for_tablet_profile()
 
     def hide_toolboxes(self):
         """Instantly close everything (used during canvas hide)."""
@@ -7932,8 +8737,11 @@ class MainAppCoordinator(QObject):
             'highlighter_size': self.overlay.highlighter_size,
             'eraser_size': self.overlay.eraser_size,
             'scale_stroke_width': bool(self.overlay.scale_stroke_width),
-            'tablet_foreground_mode': bool(self.overlay.tablet_foreground_mode),
+            'stylus_button1_action': self.overlay._stylus_button1_action,
+            'stylus_button2_action': self.overlay._stylus_button2_action,
         })
+        if bool(self.settings.get('tablet_foreground_mode_explicit')):
+            final_updates['tablet_foreground_mode'] = bool(self.overlay.tablet_foreground_mode)
         self.settings.set_many(final_updates, sync=True)
         if getattr(self.settings, '_last_write_error', None) and getattr(self, 'tray', None):
             _logger.warning("Final settings save error: %s", self.settings._last_write_error)
