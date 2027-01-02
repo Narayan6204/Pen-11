@@ -3,33 +3,33 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://pen-11.pages.dev/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
     <image:image>
       <image:loc>https://pen-11.pages.dev/assets/og-preview.jpg</image:loc>
-      <image:title>Pen 11 — Free Screen Annotation Tool and Marker for Windows 11</image:title>
-      <image:caption>Pen 11 floating toolbar and 12-color palette preview</image:caption>
+      <image:title>Pen 11 — Draw and Highlight on Your Windows Screen</image:title>
+      <image:caption>Pen 11 toolbar and color palette preview</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://pen-11.pages.dev/assets/screenshot.png</image:loc>
-      <image:title>Pen 11 Screen Annotation Tool for Windows 11</image:title>
-      <image:caption>Pen 11 Screen Annotation Tool for Windows 11</image:caption>
+      <image:title>Pen 11 for Windows</image:title>
+      <image:caption>Draw and highlight on your Windows screen</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://pen-11.pages.dev/assets/screenshot_palette.png</image:loc>
-      <image:title>Pen 11 Color Palette and Size Flyout</image:title>
-      <image:caption>Pen 11 Color Palette and Size Flyout</image:caption>
+      <image:title>Pen 11 color palette</image:title>
+      <image:caption>Choose a color and drawing size</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://pen-11.pages.dev/assets/screenshot_shapes.png</image:loc>
-      <image:title>Pen 11 Smart Geometric Vector Shapes</image:title>
-      <image:caption>Pen 11 Smart Geometric Vector Shapes</image:caption>
+      <image:title>Pen 11 shapes</image:title>
+      <image:caption>Draw lines, arrows, and shapes</image:caption>
     </image:image>
     <image:image>
       <image:loc>https://pen-11.pages.dev/assets/screenshot_cursor.png</image:loc>
-      <image:title>Pen 11 Cursor Modes and Minimal Pill</image:title>
-      <image:caption>Pen 11 Cursor Modes and Minimal Pill</image:caption>
+      <image:title>Pen 11 screen controls</image:title>
+      <image:caption>Hide drawings or click through to the app underneath</image:caption>
     </image:image>
   </url>
 </urlset>

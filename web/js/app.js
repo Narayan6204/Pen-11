@@ -5,7 +5,7 @@
  */
 
 import { themeEngine } from './theme.js';
-import { shortcutsManager } from './shortcuts.js';
+import { shortcutsManager } from './shortcuts.js?v=20270102-content';
 import { gitHubReleaseManager } from './github-release.js';
 
 class App {
